@@ -1,4 +1,6 @@
 /// <reference lib="webworker" />
+// Must come first: model downloads from Hugging Face go out without a Referer
+import "@/lib/net/model-fetch";
 import {
   LogitsProcessor,
   LogitsProcessorList,
