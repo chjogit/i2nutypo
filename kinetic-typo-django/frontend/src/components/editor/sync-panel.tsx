@@ -253,6 +253,7 @@ export function SyncPanel() {
         setPhase({ kind: "idle" });
         return;
       }
+      console.warn("Speech recognition failed:", err);
       if (/fetch|network/i.test(message))
         setPhase({ kind: "error", message: "모델 파일을 내려받지 못했습니다. 인터넷 연결을 확인하세요." });
       else setPhase({ kind: "error", message });
@@ -389,21 +390,23 @@ export function SyncPanel() {
             )}
           </>
         )}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={run}
-            disabled={audio.kind !== "upload" || busy || lines.length === 0}
-            className="rounded-md bg-tide-600 px-3 py-1.5 font-semibold text-zinc-950 hover:bg-tide-500 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
-          >
-            {done ? "다시 인식" : "음성 인식으로 싱크"}
-          </button>
-          {busy && phase.kind !== "decoding" && (
-            <button type="button" onClick={cancel} className="text-zinc-400 hover:text-zinc-100">
-              취소
+        <div className="flex flex-col items-center gap-1.5">
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={run}
+              disabled={audio.kind !== "upload" || busy || lines.length === 0}
+              className="rounded-md bg-tide-600 px-3 py-1.5 font-semibold text-zinc-950 hover:bg-tide-500 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
+            >
+              {done ? "다시 인식" : "음성 인식으로 싱크"}
             </button>
-          )}
-          <span className="text-zinc-400" role="status">
+            {busy && phase.kind !== "decoding" && (
+              <button type="button" onClick={cancel} className="text-zinc-400 hover:text-zinc-100">
+                취소
+              </button>
+            )}
+          </div>
+          <span className="text-center text-zinc-400" role="status">
             {audio.kind !== "upload" && "먼저 음원을 선택하세요"}
             {phase.kind === "decoding" && "음원 읽는 중…"}
             {phase.kind === "loading-separator" && `분리 모델 준비 중… ${Math.round(phase.progress * 100)}%`}
