@@ -276,13 +276,19 @@ function drawFrame(input: FrameInput): void {
     const hasSubtitle =
       activeLine !== null && [activeLine, ...overlaps].some((l) => hasSubtitleText(subtitles, l));
     // The whole video's red cells, those of the illustrations on screen, and the cleared middle
-    let blocked = mergeCells(
+    const marked = mergeCells(
       sanitizeCells(style.illustration.noTextCells),
       ...propCellsAt(input.props ?? [], timeSec),
+    );
+    let blocked = mergeCells(
+      marked,
       style.centerClear && activeLine ? centerCells(lines.indexOf(activeLine), W >= H) : NO_BLOCKS,
     );
-    // Subtitles sit at the bottom unless moved to the top, which keeps the lyrics out of the top row
-    const subtitleTop = hasSubtitle && subtitles.position === "top";
+    // Subtitles sit at the bottom unless moved to the top or a red cell (or an illustration's) takes
+    // the bottom middle; at the top they keep the lyrics out of the top row
+    const bottomMiddle = GRID * (GRID - 1) + GRID / 2;
+    const subtitleTop =
+      hasSubtitle && (subtitles.position === "top" || marked[bottomMiddle - 1] || marked[bottomMiddle]);
     if (subtitleTop) blocked = blocked.map((b, c) => b || c < GRID);
     renderLookFrame(
       style.lookPreset,
