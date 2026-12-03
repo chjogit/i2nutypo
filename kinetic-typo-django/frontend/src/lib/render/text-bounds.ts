@@ -44,6 +44,7 @@ export function recordTextBounds(ctx: Ctx2D, draw: () => void): Box | null {
     const top = y - m.actualBoundingBoxAscent;
     const bottom = y + m.actualBoundingBoxDescent;
     const t = ctx.getTransform();
+    const glyph: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     for (const [px, py] of [
       [left, top],
       [right, top],
@@ -51,10 +52,30 @@ export function recordTextBounds(ctx: Ctx2D, draw: () => void): Box | null {
       [right, bottom],
     ]) {
       const p = t.transformPoint({ x: px, y: py });
-      box.x0 = Math.min(box.x0, p.x);
-      box.y0 = Math.min(box.y0, p.y);
-      box.x1 = Math.max(box.x1, p.x);
-      box.y1 = Math.max(box.y1, p.y);
+      glyph.x0 = Math.min(glyph.x0, p.x);
+      glyph.y0 = Math.min(glyph.y0, p.y);
+      glyph.x1 = Math.max(glyph.x1, p.x);
+      glyph.y1 = Math.max(glyph.y1, p.y);
+    }
+    // Glows are drawn as a glyph far off the canvas whose shadow lands in place: count the shadow, not the glyph
+    const k = Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)) || 1;
+    const sx = (Number(ctx.shadowOffsetX) || 0) * k;
+    const sy = (Number(ctx.shadowOffsetY) || 0) * k;
+    const canvas = (ctx as { canvas?: { width?: number; height?: number } }).canvas;
+    const cw = canvas?.width ?? Infinity;
+    const chh = canvas?.height ?? Infinity;
+    const onCanvas = (b: Box) => b.x1 > 0 && b.y1 > 0 && b.x0 < cw && b.y0 < chh;
+    const marks = [glyph];
+    if (sx !== 0 || sy !== 0) {
+      const shadow = { x0: glyph.x0 + sx, y0: glyph.y0 + sy, x1: glyph.x1 + sx, y1: glyph.y1 + sy };
+      if (!onCanvas(glyph) && onCanvas(shadow)) marks[0] = shadow;
+      else marks.push(shadow);
+    }
+    for (const m of marks) {
+      box.x0 = Math.min(box.x0, m.x0);
+      box.y0 = Math.min(box.y0, m.y0);
+      box.x1 = Math.max(box.x1, m.x1);
+      box.y1 = Math.max(box.y1, m.y1);
     }
   };
 

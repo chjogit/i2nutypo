@@ -40,6 +40,7 @@ import { drawThemeTitleCard } from "./title-cards";
 import { drawAccentMark, wantsAccentMark } from "./accent-marks";
 import { drawInterlude } from "./interlude";
 import { capture } from "./pieces";
+import { keepOffCells } from "./keep-off";
 import { clamp01 } from "./noise";
 import { transformScale } from "../logical-blur";
 import { applyCamera } from "../kinetic/camera";
@@ -332,11 +333,43 @@ function drawLyrics(r: LookRenderer, f: LookFrame, overPicture = true): Box | nu
       y1: Math.max(box.y1, boxed.y1),
     };
   };
+  // Whatever the theme, the line's position, size bars or camera did, the lyrics stay off the red cells
+  if (!screen) keepLyricsOffCells(f, atRest);
   const box = surface ? drawOnSurface(f, surface, atRest, lyricsOn, overPicture) : lyricsOn(f.ctx);
   if (f.textBounds) f.textBounds.lyrics = box;
   f.ctx.restore();
   if (hasOverlaps) drawOverlapLines(r, f, box);
   return box;
+}
+
+/**
+ * Moves (and if need be shrinks) the line onto free cells when, drawn where
+ * its theme put it, it would cover cells the lyrics must keep out of (red
+ * cells, illustrations, the cleared middle, the top row under top subtitles).
+ * The line is measured as it stands once sung, so it does not jump word by
+ * word; the move is added to ctx's transform for the rest of drawLyrics.
+ */
+function keepLyricsOffCells(f: LookFrame, atRest: (h: LookFrame) => () => void): void {
+  const line = f.line;
+  const { ctx } = f;
+  const canvas = (ctx as CanvasRenderingContext2D).canvas as { width: number; height: number } | undefined;
+  if (!line || !canvas || !(canvas.width > 0) || !f.blocked.some(Boolean)) return;
+  if (typeof DOMMatrix === "undefined") return;
+  const dur = Math.max(0.01, line.endTime - line.startTime);
+  const rest = Math.max(f.lineElapsed, Math.min(dur - 0.3, dur * 0.9));
+  const whole = capture(ctx, (c) =>
+    atRest({ ...f, ctx: c, lineElapsed: rest, timeSec: line.startTime + rest, lineProgress: rest / dur })(),
+  );
+  if (!whole) return;
+  // A glass pane around the line is part of what has to stay clear
+  const glass = surfaceOf(f.style)?.glass ?? "off";
+  const unit = Math.min(f.W, f.H) * 0.01 * transformScale(ctx);
+  const area = glass !== "off" ? paneAround(whole.text, unit) : whole.text;
+  const move = keepOffCells(area, f.blocked, canvas.width, canvas.height);
+  if (!move) return;
+  ctx.setTransform(
+    new DOMMatrix([move.scale, 0, 0, move.scale, move.dx, move.dy]).multiply(ctx.getTransform()),
+  );
 }
 
 /**
