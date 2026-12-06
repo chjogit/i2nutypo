@@ -53,6 +53,8 @@ export function placeWindowChunks(relative: readonly TranscriptChunk[], w: Audio
  * this is left alone.
  */
 export const RESUME_GAP_SEC = 4;
+/** Mix audio heard before an unheard stretch, so Whisper hears the music lead into the singing. */
+export const MIX_LEAD_SEC = 9;
 /** A window that yields no text at all is tried again this much later (past an intro or a shout). */
 export const EMPTY_STEP_SEC = 8;
 /** Fewer good words than this before a loop: the plain retry starts the window over. */
@@ -204,21 +206,39 @@ export async function decodeWindow(
   };
 
   const heard = await listen(w, false);
+  if (!hasMix) {
+    if (heard.length === 0) {
+      // Word timing can fail on a whole window (every word timed outside it) while the
+      // text is right; segment timing, split into words, still places the lines
+      const { got } = await pass(w.start, w.end, { plain: true, segments: true });
+      heard.push(...got);
+    }
+    return heard;
+  }
   // Separation can leave a stretch Whisper takes for no speech (it writes stock phrases timed
-  // past the clip) while the original mix is heard fine there: the unheard opening of the
-  // window, or all of it, is listened to again in the mix
+  // past the clip). The mix is heard fine there only when the clip starts a few seconds before
+  // the singing, as the fixed windows of a run without separation do; a clip that starts right
+  // at a sung entrance fails in the mix too. So an unheard stretch is listened to again in the
+  // mix from MIX_LEAD_SEC before it, and only the words inside the stretch are kept.
+  const fromMix = async (gapFrom: number, gapTo: number) => {
+    const lead = Math.max(0, gapFrom - MIX_LEAD_SEC);
+    const end = Math.min(w.end, gapTo + EDGE_SEC, lead + WINDOW_SEC);
+    if (end - gapFrom < 1) return [];
+    const inGap = (c: TranscriptChunk) => {
+      const mid = (c.start + c.end) / 2;
+      return mid >= gapFrom && mid < gapTo;
+    };
+    const span: AudioWindow = { start: lead, end, keepFrom: gapFrom, keepTo: gapTo };
+    const words = (await listen(span, true)).filter(inGap);
+    if (words.length > 0) return words;
+    // Segment timing, split into words, when every word was timed outside the clip
+    const { got } = await pass(lead, end, { plain: true, segments: true, mix: true });
+    return got.filter(inGap);
+  };
   const firstHeard = heard.length ? heard[0].start : w.end;
-  if (hasMix && firstHeard - w.start >= RESUME_GAP_SEC) {
-    const span: AudioWindow = { ...w, end: Math.min(w.end, firstHeard + EDGE_SEC), keepTo: firstHeard };
-    const fromMix = (await listen(span, true)).filter((c) => (c.start + c.end) / 2 < firstHeard);
-    heard.unshift(...fromMix);
-  }
-  if (heard.length === 0) {
-    // Word timing can fail on a whole window (every word timed outside it) while the
-    // text is right; segment timing, split into words, still places the lines
-    const { got } = await pass(w.start, w.end, { plain: true, segments: true, mix: hasMix });
-    heard.push(...got);
-  }
+  if (firstHeard - w.start >= RESUME_GAP_SEC) heard.unshift(...(await fromMix(w.start, firstHeard)));
+  const lastHeard = heard.length ? heard[heard.length - 1].end : w.start;
+  if (w.end - lastHeard >= RESUME_GAP_SEC + EDGE_SEC) heard.push(...(await fromMix(lastHeard, w.end)));
   return heard;
 }
 

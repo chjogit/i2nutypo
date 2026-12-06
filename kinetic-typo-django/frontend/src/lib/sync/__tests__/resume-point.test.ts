@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MIX_LEAD_SEC,
   decodeWindow,
   EMPTY_STEP_SEC,
   formatWindowLog,
@@ -248,5 +249,31 @@ describe("mix fallback", () => {
       true,
     );
     expect(mixCalls).toBe(0);
+  });
+
+  it("starts the mix clip before the unheard stretch and keeps only the words inside it", async () => {
+    const win: AudioWindow = { start: 61.3, end: 82.4, keepFrom: 61.8, keepTo: 81.9 };
+    const mixFrom: number[] = [];
+    const heard = await decodeWindow(
+      win,
+      async (from, _to, { mix }) => {
+        if (!mix) return [];
+        mixFrom.push(from);
+        // The mix is only heard with a lead-in: a clip starting at the sung entrance hallucinates
+        if (from > 61.3 - MIX_LEAD_SEC + 0.01)
+          return [{ text: " 네,", start: from + 29.5, end: from + 29.6 }];
+        return [
+          { text: " 앞줄", start: 55, end: 56 },
+          { text: " 살랑이는", start: 62, end: 63 },
+          { text: " 바람이", start: 63, end: 64 },
+          { text: " 맘을", start: 74, end: 75 },
+          { text: " 두드려", start: 78, end: 79 },
+        ];
+      },
+      undefined,
+      true,
+    );
+    expect(mixFrom[0]).toBeCloseTo(61.3 - MIX_LEAD_SEC);
+    expect(heard.map((c) => c.text.trim())).toEqual(["살랑이는", "바람이", "맘을", "두드려"]);
   });
 });
