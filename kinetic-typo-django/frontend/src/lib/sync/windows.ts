@@ -45,6 +45,59 @@ export function placeWindowChunks(relative: readonly TranscriptChunk[], w: Audio
     });
 }
 
+/**
+ * Whisper often stops early in a sung window: it writes the first phrase or
+ * two, decides the rest is music and ends, and the lines after that are never
+ * heard. Like Whisper's own long-form decoding, the rest of the window is
+ * then decoded again from where the text stopped. Unheard audio shorter than
+ * this is left alone.
+ */
+export const RESUME_GAP_SEC = 4;
+/** A window that yields no text at all is tried again this much later (past an intro or a shout). */
+export const EMPTY_STEP_SEC = 8;
+/** Decoding passes per window, the first included. */
+export const MAX_WINDOW_PASSES = 4;
+/** The resumed pass starts this much before the last word's end, so a clipped word is heard again. */
+const RESUME_BACK_SEC = 0.3;
+
+/**
+ * Where to decode a window again, in song seconds, after a pass that started
+ * at `from` and gave `heard` (song time); null when the pass reached the end
+ * of the part of the window that is kept.
+ */
+export function resumePoint(heard: readonly TranscriptChunk[], from: number, w: AudioWindow): number | null {
+  const until = Number.isFinite(w.keepTo) ? Math.min(w.keepTo, w.end) : w.end;
+  const lastEnd = heard.reduce((t, c) => Math.max(t, c.end), -Infinity);
+  const next = Number.isFinite(lastEnd)
+    ? Math.max(from + 1, lastEnd - RESUME_BACK_SEC)
+    : from + EMPTY_STEP_SEC;
+  if (until - Math.max(next, Number.isFinite(lastEnd) ? lastEnd : next) < RESUME_GAP_SEC) return null;
+  return next;
+}
+
+/**
+ * Decodes one window, resuming where the text stopped (see resumePoint).
+ * `decode(from, to)` returns text in song time; a word heard again at a seam
+ * is kept once.
+ */
+export async function decodeWindow(
+  w: AudioWindow,
+  decode: (from: number, to: number) => Promise<TranscriptChunk[]>,
+): Promise<TranscriptChunk[]> {
+  const heard: TranscriptChunk[] = [];
+  let from = w.start;
+  let heardUntil = -Infinity;
+  for (let pass = 0; pass < MAX_WINDOW_PASSES && from < w.end; pass++) {
+    const got = await decode(from, w.end);
+    heard.push(...got.filter((c) => (c.start + c.end) / 2 >= heardUntil));
+    for (const c of got) heardUntil = Math.max(heardUntil, c.end);
+    const next = resumePoint(got, from, w);
+    if (next === null) break;
+    from = next;
+  }
+  return heard;
+}
+
 export function isSilent(samples: Float32Array): boolean {
   let sum = 0;
   for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];

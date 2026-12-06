@@ -12,7 +12,13 @@ import {
 } from "@huggingface/transformers";
 import type { TranscriptChunk } from "@/lib/sync/align";
 import { LyricBias } from "@/lib/sync/lyric-bias";
-import { isSilent, placeWindowChunks, planVoicedWindows, planWindows } from "@/lib/sync/windows";
+import {
+  isSilent,
+  decodeWindow,
+  placeWindowChunks,
+  planVoicedWindows,
+  planWindows,
+} from "@/lib/sync/windows";
 import {
   WHISPER_SAMPLE_RATE,
   type TimestampMode,
@@ -132,30 +138,33 @@ async function transcribe(
     : planWindows(req.audio.length / WHISPER_SAMPLE_RATE);
   const bias = lyricBiasFor(pipe, req.lyrics ?? []);
   const chunks: TranscriptChunk[] = [];
+  const sr = WHISPER_SAMPLE_RATE;
+  /** Decodes song seconds [from, to) and returns the text in song time. */
+  const decode = async (from: number, to: number): Promise<TranscriptChunk[]> => {
+    const samples = req.audio.subarray(Math.floor(from * sr), Math.ceil(to * sr));
+    if (isSilent(samples)) return [];
+    // A new list per call: generate() appends its own processors to it
+    const logitsProcessor = new LogitsProcessorList();
+    if (bias) logitsProcessor.push(new LyricBiasProcessor(bias));
+    const raw = await pipe(samples, {
+      language: req.language,
+      task: "transcribe",
+      return_timestamps: mode === "word" ? "word" : true,
+      logits_processor: logitsProcessor,
+    } as Parameters<AutomaticSpeechRecognitionPipeline["_call"]>[1]);
+    const result: AutomaticSpeechRecognitionOutput = Array.isArray(raw) ? raw[0] : raw;
+    return (result.chunks ?? [])
+      .filter((c) => c.timestamp && c.text.trim())
+      .map((c) => {
+        const start = (c.timestamp[0] ?? 0) + from;
+        return { text: c.text, start, end: Math.min(to, (c.timestamp[1] ?? c.timestamp[0] ?? 0) + from) };
+      });
+  };
   for (const [i, w] of windows.entries()) {
-    const samples = req.audio.subarray(
-      Math.floor(w.start * WHISPER_SAMPLE_RATE),
-      Math.ceil(w.end * WHISPER_SAMPLE_RATE),
-    );
-    if (!isSilent(samples)) {
-      // A new list per call: generate() appends its own processors to it
-      const logitsProcessor = new LogitsProcessorList();
-      if (bias) logitsProcessor.push(new LyricBiasProcessor(bias));
-      const raw = await pipe(samples, {
-        language: req.language,
-        task: "transcribe",
-        return_timestamps: mode === "word" ? "word" : true,
-        logits_processor: logitsProcessor,
-      } as Parameters<AutomaticSpeechRecognitionPipeline["_call"]>[1]);
-      const result: AutomaticSpeechRecognitionOutput = Array.isArray(raw) ? raw[0] : raw;
-      const relative = (result.chunks ?? [])
-        .filter((c) => c.timestamp && c.text.trim())
-        .map((c) => {
-          const start = c.timestamp[0] ?? 0;
-          return { text: c.text, start, end: c.timestamp[1] ?? start };
-        });
-      chunks.push(...placeWindowChunks(relative, w));
-    }
+    // Whisper may stop after the first phrase of a sung window; the rest is decoded again from there
+    const heard = await decodeWindow(w, decode);
+    const relative = heard.map((c) => ({ text: c.text, start: c.start - w.start, end: c.end - w.start }));
+    chunks.push(...placeWindowChunks(relative, w));
     post({ type: "transcribe-progress", progress: (i + 1) / windows.length });
   }
   const text = chunks
