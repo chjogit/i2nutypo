@@ -55,6 +55,8 @@ export function placeWindowChunks(relative: readonly TranscriptChunk[], w: Audio
 export const RESUME_GAP_SEC = 4;
 /** A window that yields no text at all is tried again this much later (past an intro or a shout). */
 export const EMPTY_STEP_SEC = 8;
+/** Fewer good words than this before a loop: the plain retry starts the window over. */
+const MIN_GOOD_WORDS = 3;
 /** Decoding passes per window, the first included. */
 export const MAX_WINDOW_PASSES = 4;
 /** The resumed pass starts this much before the last word's end, so a clipped word is heard again. */
@@ -134,10 +136,11 @@ export async function decodeWindow(
   let plain = false;
   for (let pass = 0; pass < MAX_WINDOW_PASSES && from < w.end; pass++) {
     const all = await decode(from, w.end, plain);
-    // A loop is cut where it starts and the rest decoded again
+    // A loop is cut where it starts
     const loop = loopStart(all);
-    const got = loop >= 0 ? all.slice(0, loop) : all;
-    // After a pass with no text or a loop, the next one decodes without the lyric bias
+    const cut = loop >= 0 ? all.slice(0, loop) : all;
+    // A word timed outside the audio it came from (a loop's first word is put at the clip's end) was not heard
+    const got = cut.filter((c) => c.start >= from - 0.05 && c.start < w.end - 0.05 && c.end >= c.start);
     log?.push({
       from,
       plain,
@@ -146,9 +149,19 @@ export async function decodeWindow(
       first: got.length ? got[0].start : null,
       last: got.length ? got[got.length - 1].end : null,
     });
-    plain = got.length === 0 || loop >= 0;
     heard.push(...got.filter((c) => (c.start + c.end) / 2 >= heardUntil));
     for (const c of got) heardUntil = Math.max(heardUntil, c.end);
+    const failed = got.length === 0 || loop >= 0;
+    if (failed && !plain) {
+      // The lyric bias can tip Whisper into a loop from its first word; the window is then
+      // decoded again without it, from where the good words end, or from the same start
+      plain = true;
+      const next = got.length >= MIN_GOOD_WORDS ? resumePoint(got, from, w) : from;
+      if (next === null) break;
+      from = next;
+      continue;
+    }
+    plain = failed;
     const next = resumePoint(got, from, w);
     if (next === null) break;
     from = next;

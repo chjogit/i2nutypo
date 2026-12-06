@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTINUATION_BIAS, LYRIC_TOKEN_BIAS, LyricBias } from "../lyric-bias";
+import { CONTINUATION_BIAS, endsInRepeat, LYRIC_TOKEN_BIAS, LyricBias } from "../lyric-bias";
 
 const LIMIT = 100;
 const argmax = (s: Float32Array) => s.indexOf(Math.max(...s));
@@ -45,5 +45,21 @@ describe("LyricBias", () => {
     bias.apply([10, 11, 12], scores);
     expect(scores[13]).toBe(-Infinity);
     expect(scores[110]).toBe(0);
+  });
+});
+
+describe("endsInRepeat", () => {
+  it("spots a run written twice in a row", () => {
+    expect(endsInRepeat([1, 2, 3, 1, 2, 3])).toBe(true);
+    expect(endsInRepeat([5, 7, 7])).toBe(true);
+    expect(endsInRepeat([1, 2, 3, 4])).toBe(false);
+  });
+
+  it("stops pushing the lyrics while Whisper repeats itself", () => {
+    const bias = new LyricBias([[10, 11, 12, 13]], LIMIT);
+    const scores = new Float32Array(120);
+    bias.apply([10, 11, 10, 11], scores);
+    expect(scores[12]).toBe(0);
+    expect(scores[10]).toBe(0);
   });
 });
