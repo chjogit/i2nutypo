@@ -140,12 +140,12 @@ async function transcribe(
   const chunks: TranscriptChunk[] = [];
   const sr = WHISPER_SAMPLE_RATE;
   /** Decodes song seconds [from, to) and returns the text in song time. */
-  const decode = async (from: number, to: number): Promise<TranscriptChunk[]> => {
+  const decode = async (from: number, to: number, plain: boolean): Promise<TranscriptChunk[]> => {
     const samples = req.audio.subarray(Math.floor(from * sr), Math.ceil(to * sr));
     if (isSilent(samples)) return [];
     // A new list per call: generate() appends its own processors to it
     const logitsProcessor = new LogitsProcessorList();
-    if (bias) logitsProcessor.push(new LyricBiasProcessor(bias));
+    if (bias && !plain) logitsProcessor.push(new LyricBiasProcessor(bias));
     const raw = await pipe(samples, {
       language: req.language,
       task: "transcribe",
