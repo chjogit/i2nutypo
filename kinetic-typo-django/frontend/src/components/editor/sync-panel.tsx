@@ -44,6 +44,8 @@ type Phase =
       /** Recognized from the separated vocals, or why separation was skipped. */
       separated: boolean;
       separationError?: string;
+      /** Per-window recognition record, for reporting missing stretches. */
+      windowLog?: string;
     }
   | { kind: "error"; message: string };
 
@@ -232,7 +234,7 @@ export function SyncPanel() {
         ? transcribeLocal(pcm, localModelId, language, callbacks)
         : transcribeInWorker(pcm, modelId, language, callbacks, { lyrics, vocalsOnly: separated });
       jobRef.current = job;
-      const { chunks, text, mode } = await job.result;
+      const { chunks, text, mode, windowLog } = await job.result;
       jobRef.current = null;
       // Both engines' output is cleaned the same way before aligning
       const cleaned = cleanTranscript(chunks, mode);
@@ -244,6 +246,7 @@ export function SyncPanel() {
         dropped: cleaned.dropped,
         separated,
         separationError,
+        windowLog,
       });
       toast("음성 인식으로 싱크를 맞췄습니다. 결과를 확인하세요.");
     } catch (err) {
@@ -500,6 +503,14 @@ export function SyncPanel() {
               <summary className="cursor-pointer text-zinc-400">인식된 전체 텍스트</summary>
               <p className="mt-1 whitespace-pre-wrap text-zinc-400">{done.transcript.trim() || "(없음)"}</p>
             </details>
+            {done.windowLog && (
+              <details>
+                <summary className="cursor-pointer text-zinc-400">구간별 인식 기록 (문제 확인용)</summary>
+                <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap font-mono text-xs text-zinc-400">
+                  {done.windowLog}
+                </pre>
+              </details>
+            )}
           </div>
         )}
 

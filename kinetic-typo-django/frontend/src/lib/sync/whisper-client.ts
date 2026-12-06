@@ -42,6 +42,7 @@ export interface TranscribeResult {
   chunks: TranscriptChunk[];
   text: string;
   mode: TimestampMode;
+  windowLog?: string;
 }
 
 export interface TranscribeHandle {
@@ -74,7 +75,7 @@ export function transcribeInWorker(
       else if (msg.type === "transcribe-progress") callbacks.onTranscribeProgress?.(msg.progress);
       else if (msg.type === "result") {
         worker.terminate();
-        resolve({ chunks: msg.chunks, text: msg.text, mode: msg.mode });
+        resolve({ chunks: msg.chunks, text: msg.text, mode: msg.mode, windowLog: msg.windowLog });
       } else {
         worker.terminate();
         reject(new Error(msg.message));
