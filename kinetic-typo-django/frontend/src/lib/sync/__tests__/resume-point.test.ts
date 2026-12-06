@@ -50,6 +50,16 @@ describe("decodeWindow", () => {
     expect(Math.max(...heard.map((c) => c.end))).toBeGreaterThan(30);
   });
 
+  it("drops the lyric bias after a pass that wrote nothing", async () => {
+    const plain: boolean[] = [];
+    const heard = await decodeWindow(w, async (from, _to, p) => {
+      plain.push(p);
+      return p ? [said(from + 1, 38)] : [];
+    });
+    expect(plain).toEqual([false, true]);
+    expect(heard).toHaveLength(1);
+  });
+
   it("decodes once when the first pass covers the window", async () => {
     let n = 0;
     await decodeWindow(w, async () => {
