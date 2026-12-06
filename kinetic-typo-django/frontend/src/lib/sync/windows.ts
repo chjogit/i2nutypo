@@ -116,6 +116,10 @@ export function loopStart(chunks: readonly TranscriptChunk[]): number {
 export interface PassLog {
   from: number;
   plain: boolean;
+  /** Decoded with segment timestamps, split into words (see splitSegmentWords). */
+  segments?: boolean;
+  /** A few of the words written, with their times, when none could be kept. */
+  sample?: string;
   /** Words written, before a loop was cut. */
   written: number;
   /** Index where a loop was cut, or -1. */
@@ -127,9 +131,16 @@ export interface PassLog {
 
 export async function decodeWindow(
   w: AudioWindow,
-  decode: (from: number, to: number, plain: boolean) => Promise<TranscriptChunk[]>,
+  decode: (from: number, to: number, plain: boolean, segments?: boolean) => Promise<TranscriptChunk[]>,
   log?: PassLog[],
 ): Promise<TranscriptChunk[]> {
+  const valid = (c: TranscriptChunk, from: number) =>
+    c.start >= from - 0.05 && c.start < w.end - 0.05 && c.end >= c.start;
+  const sampleOf = (all: readonly TranscriptChunk[]) =>
+    all
+      .slice(0, 3)
+      .map((c) => `${c.text.trim()}@${clock(c.start)}`)
+      .join(" ");
   const heard: TranscriptChunk[] = [];
   let from = w.start;
   let heardUntil = -Infinity;
@@ -140,10 +151,11 @@ export async function decodeWindow(
     const loop = loopStart(all);
     const cut = loop >= 0 ? all.slice(0, loop) : all;
     // A word timed outside the audio it came from (a loop's first word is put at the clip's end) was not heard
-    const got = cut.filter((c) => c.start >= from - 0.05 && c.start < w.end - 0.05 && c.end >= c.start);
+    const got = cut.filter((c) => valid(c, from));
     log?.push({
       from,
       plain,
+      ...(got.length === 0 && all.length > 0 ? { sample: sampleOf(all) } : {}),
       written: all.length,
       loop,
       first: got.length ? got[0].start : null,
@@ -166,7 +178,47 @@ export async function decodeWindow(
     if (next === null) break;
     from = next;
   }
+  if (heard.length === 0) {
+    // Word timing can fail on a whole window (every word timed outside it) while the
+    // text is right; segment timing, split into words, still places the lines
+    const all = await decode(w.start, w.end, true, true);
+    const loop = loopStart(all);
+    const got = (loop >= 0 ? all.slice(0, loop) : all).filter((c) => valid(c, w.start));
+    log?.push({
+      from: w.start,
+      plain: true,
+      segments: true,
+      ...(got.length === 0 && all.length > 0 ? { sample: sampleOf(all) } : {}),
+      written: all.length,
+      loop,
+      first: got.length ? got[0].start : null,
+      last: got.length ? got[got.length - 1].end : null,
+    });
+    heard.push(...got);
+  }
   return heard;
+}
+
+/**
+ * Splits segment-timed text into words spread over the segment by length,
+ * so it reads like word-timed output (cleanTranscript would otherwise take a
+ * whole segment for one stretched word).
+ */
+export function splitSegmentWords(segments: readonly TranscriptChunk[]): TranscriptChunk[] {
+  const out: TranscriptChunk[] = [];
+  for (const s of segments) {
+    const parts = s.text.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) continue;
+    const total = parts.reduce((n, p) => n + Math.max(1, p.length), 0);
+    const span = Math.max(0, s.end - s.start);
+    let at = s.start;
+    for (const p of parts) {
+      const end = at + (span * Math.max(1, p.length)) / total;
+      out.push({ text: ` ${p}`, start: at, end });
+      at = end;
+    }
+  }
+  return out;
 }
 
 export function isSilent(samples: Float32Array): boolean {
@@ -278,7 +330,9 @@ export function formatWindowLog(
     const what = p.written === 0 ? "글자 없음" : `${p.written}단어`;
     const span = p.first !== null && p.last !== null ? ` ${clock(p.first)}~${clock(p.last)}` : "";
     const loop = p.loop >= 0 ? `, ${p.loop}단어 뒤 반복 잘라냄` : "";
-    return `${i + 1}차 ${clock(p.from)}부터${p.plain ? "(가중치 없음)" : ""}: ${what}${span}${loop}`;
+    const kind = p.segments ? "(구간 시간)" : p.plain ? "(가중치 없음)" : "";
+    const sample = p.sample ? ` [버림: ${p.sample}]` : "";
+    return `${i + 1}차 ${clock(p.from)}부터${kind}: ${what}${span}${loop}${sample}`;
   });
   if (passes.length === 0) tries.push("조용해서 건너뜀");
   return `${head} | ${tries.join(" / ")} | 남김 ${kept}/${heard}`;

@@ -16,6 +16,7 @@ import {
   isSilent,
   decodeWindow,
   formatWindowLog,
+  splitSegmentWords,
   type PassLog,
   placeWindowChunks,
   planVoicedWindows,
@@ -143,7 +144,12 @@ async function transcribe(
   const log: string[] = [];
   const sr = WHISPER_SAMPLE_RATE;
   /** Decodes song seconds [from, to) and returns the text in song time. */
-  const decode = async (from: number, to: number, plain: boolean): Promise<TranscriptChunk[]> => {
+  const decode = async (
+    from: number,
+    to: number,
+    plain: boolean,
+    segments = false,
+  ): Promise<TranscriptChunk[]> => {
     const samples = req.audio.subarray(Math.floor(from * sr), Math.ceil(to * sr));
     if (isSilent(samples)) return [];
     // A new list per call: generate() appends its own processors to it
@@ -152,16 +158,18 @@ async function transcribe(
     const raw = await pipe(samples, {
       language: req.language,
       task: "transcribe",
-      return_timestamps: mode === "word" ? "word" : true,
+      return_timestamps: mode === "word" && !segments ? "word" : true,
       logits_processor: logitsProcessor,
     } as Parameters<AutomaticSpeechRecognitionPipeline["_call"]>[1]);
     const result: AutomaticSpeechRecognitionOutput = Array.isArray(raw) ? raw[0] : raw;
-    return (result.chunks ?? [])
+    const chunks = (result.chunks ?? [])
       .filter((c) => c.timestamp && c.text.trim())
       .map((c) => {
         const start = (c.timestamp[0] ?? 0) + from;
         return { text: c.text, start, end: Math.min(to, (c.timestamp[1] ?? c.timestamp[0] ?? 0) + from) };
       });
+    // Segment timing asked for in a word-timed run is split into words to match the rest
+    return segments && mode === "word" ? splitSegmentWords(chunks) : chunks;
   };
   for (const [i, w] of windows.entries()) {
     // Whisper may stop after the first phrase of a sung window; the rest is decoded again from there
