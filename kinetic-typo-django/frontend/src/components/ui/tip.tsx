@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * A small "?" that explains something on hover, focus or click, so long
  * explanations stay out of the panels. A click keeps it open until the next
- * click outside or Esc.
+ * click outside or Esc. The bubble is drawn on document.body, so a blurred,
+ * transformed or clipped panel around the "?" cannot move or hide it, and the
+ * "?" takes the pointer even inside labels that let clicks through.
  */
 export function Tip({
   children,
@@ -72,20 +75,24 @@ export function Tip({
           e.stopPropagation();
           setPinned((v) => !v);
         }}
-        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-zinc-700 text-[11px] font-bold leading-none text-zinc-400 hover:border-tide-400 hover:text-tide-200 focus:border-tide-400 focus:outline-none ${pinned ? "border-tide-400 text-tide-200" : ""} ${className}`}
+        className={`pointer-events-auto inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-zinc-700 text-[11px] font-bold leading-none text-zinc-400 hover:border-tide-400 hover:text-tide-200 focus:border-tide-400 focus:outline-none ${pinned ? "border-tide-400 text-tide-200" : ""} ${className}`}
       >
         ?
       </button>
-      {open && pos && (
-        <div
-          id={id}
-          role="tooltip"
-          style={{ left: pos.left, top: pos.top, transform: pos.above ? "translateY(-100%)" : undefined }}
-          className="pointer-events-none fixed z-[60] w-[280px] rounded-md border border-zinc-700 bg-zinc-900/98 px-3 py-2 text-xs font-normal leading-relaxed text-zinc-200 shadow-xl shadow-black/50"
-        >
-          {children}
-        </div>
-      )}
+      {open &&
+        pos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            id={id}
+            role="tooltip"
+            style={{ left: pos.left, top: pos.top, transform: pos.above ? "translateY(-100%)" : undefined }}
+            className="pointer-events-none fixed z-[60] w-[280px] rounded-md border border-zinc-700 bg-zinc-900/98 px-3 py-2 text-xs font-normal leading-relaxed text-zinc-200 shadow-xl shadow-black/50"
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
