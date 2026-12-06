@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { decodeWindow, EMPTY_STEP_SEC, loopStart, resumePoint, type AudioWindow } from "../windows";
+import {
+  decodeWindow,
+  EMPTY_STEP_SEC,
+  formatWindowLog,
+  loopStart,
+  resumePoint,
+  type AudioWindow,
+  type PassLog,
+} from "../windows";
 
 const w: AudioWindow = { start: 10, end: 40, keepFrom: 10, keepTo: 39.5 };
 const said = (start: number, end: number) => ({ text: "말", start, end });
@@ -116,5 +124,23 @@ describe("decodeWindow with a loop", () => {
       "하늘",
       "말",
     ]);
+  });
+});
+
+describe("formatWindowLog", () => {
+  it("shows each pass and what the window kept", async () => {
+    const passes: PassLog[] = [];
+    await decodeWindow(
+      w,
+      async (from, _to, p) =>
+        p ? [] : [...words(["살랑이는", "바람이"], 11), ...words(Array(6).fill("와"), 12)],
+      passes,
+    );
+    const line = formatWindowLog(w, passes, 3, 2);
+    expect(line).toContain("0:10.0~0:40.0");
+    expect(line).toContain("1차 0:10.0부터: 8단어");
+    expect(line).toContain("반복 잘라냄");
+    expect(line).toContain("(가중치 없음): 글자 없음");
+    expect(line).toContain("남김 2/3");
   });
 });

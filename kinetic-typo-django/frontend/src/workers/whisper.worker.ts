@@ -15,6 +15,8 @@ import { LyricBias } from "@/lib/sync/lyric-bias";
 import {
   isSilent,
   decodeWindow,
+  formatWindowLog,
+  type PassLog,
   placeWindowChunks,
   planVoicedWindows,
   planWindows,
@@ -132,12 +134,13 @@ async function transcribe(
   pipe: AutomaticSpeechRecognitionPipeline,
   req: WhisperRequest,
   mode: TimestampMode,
-): Promise<{ chunks: TranscriptChunk[]; text: string }> {
+): Promise<{ chunks: TranscriptChunk[]; text: string; windowLog: string }> {
   const windows = req.vocalsOnly
     ? planVoicedWindows(req.audio, WHISPER_SAMPLE_RATE)
     : planWindows(req.audio.length / WHISPER_SAMPLE_RATE);
   const bias = lyricBiasFor(pipe, req.lyrics ?? []);
   const chunks: TranscriptChunk[] = [];
+  const log: string[] = [];
   const sr = WHISPER_SAMPLE_RATE;
   /** Decodes song seconds [from, to) and returns the text in song time. */
   const decode = async (from: number, to: number, plain: boolean): Promise<TranscriptChunk[]> => {
@@ -162,9 +165,12 @@ async function transcribe(
   };
   for (const [i, w] of windows.entries()) {
     // Whisper may stop after the first phrase of a sung window; the rest is decoded again from there
-    const heard = await decodeWindow(w, decode);
+    const passes: PassLog[] = [];
+    const heard = await decodeWindow(w, decode, passes);
     const relative = heard.map((c) => ({ text: c.text, start: c.start - w.start, end: c.end - w.start }));
-    chunks.push(...placeWindowChunks(relative, w));
+    const kept = placeWindowChunks(relative, w);
+    chunks.push(...kept);
+    log.push(formatWindowLog(w, passes, heard.length, kept.length));
     post({ type: "transcribe-progress", progress: (i + 1) / windows.length });
   }
   const text = chunks
@@ -172,7 +178,7 @@ async function transcribe(
     .join(mode === "word" ? "" : " ")
     .replace(/\s+/g, " ")
     .trim();
-  return { chunks, text };
+  return { chunks, text, windowLog: log.join("\n") };
 }
 
 self.onmessage = async (event: MessageEvent<WhisperRequest>) => {

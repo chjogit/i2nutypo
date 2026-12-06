@@ -111,9 +111,22 @@ export function loopStart(chunks: readonly TranscriptChunk[]): number {
  * lyric bias, tried after a pass that wrote nothing or fell into a loop, see
  * loopStart); a word heard again at a seam is kept once.
  */
+export interface PassLog {
+  from: number;
+  plain: boolean;
+  /** Words written, before a loop was cut. */
+  written: number;
+  /** Index where a loop was cut, or -1. */
+  loop: number;
+  /** Span of the words kept from this pass, in song time. */
+  first: number | null;
+  last: number | null;
+}
+
 export async function decodeWindow(
   w: AudioWindow,
   decode: (from: number, to: number, plain: boolean) => Promise<TranscriptChunk[]>,
+  log?: PassLog[],
 ): Promise<TranscriptChunk[]> {
   const heard: TranscriptChunk[] = [];
   let from = w.start;
@@ -125,6 +138,14 @@ export async function decodeWindow(
     const loop = loopStart(all);
     const got = loop >= 0 ? all.slice(0, loop) : all;
     // After a pass with no text or a loop, the next one decodes without the lyric bias
+    log?.push({
+      from,
+      plain,
+      written: all.length,
+      loop,
+      first: got.length ? got[0].start : null,
+      last: got.length ? got[got.length - 1].end : null,
+    });
     plain = got.length === 0 || loop >= 0;
     heard.push(...got.filter((c) => (c.start + c.end) / 2 >= heardUntil));
     for (const c of got) heardUntil = Math.max(heardUntil, c.end);
@@ -223,4 +244,29 @@ export function planVoicedWindows(samples: Float32Array, sampleRate: number): Au
     windows[windows.length - 1].keepTo = Infinity;
   }
   return windows;
+}
+
+const clock = (sec: number) => {
+  if (!Number.isFinite(sec)) return "끝";
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+};
+
+/** One readable line per window: its span, every decoding pass, and how many words it kept. */
+export function formatWindowLog(
+  w: AudioWindow,
+  passes: readonly PassLog[],
+  heard: number,
+  kept: number,
+): string {
+  const head = `${clock(w.start)}~${clock(w.end)} (맡은 구간 ${clock(w.keepFrom)}~${clock(w.keepTo)})`;
+  const tries = passes.map((p, i) => {
+    const what = p.written === 0 ? "글자 없음" : `${p.written}단어`;
+    const span = p.first !== null && p.last !== null ? ` ${clock(p.first)}~${clock(p.last)}` : "";
+    const loop = p.loop >= 0 ? `, ${p.loop}단어 뒤 반복 잘라냄` : "";
+    return `${i + 1}차 ${clock(p.from)}부터${p.plain ? "(가중치 없음)" : ""}: ${what}${span}${loop}`;
+  });
+  if (passes.length === 0) tries.push("조용해서 건너뜀");
+  return `${head} | ${tries.join(" / ")} | 남김 ${kept}/${heard}`;
 }

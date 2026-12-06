@@ -21,7 +21,14 @@ export type WhisperResponse =
   | { type: "status"; status: "loading-model" | "transcribing" }
   | { type: "load-progress"; progress: number }
   | { type: "transcribe-progress"; progress: number }
-  | { type: "result"; chunks: TranscriptChunk[]; text: string; mode: TimestampMode }
+  | {
+      type: "result";
+      chunks: TranscriptChunk[];
+      text: string;
+      mode: TimestampMode;
+      /** What each window heard, to find where words go missing (shown in the sync panel). */
+      windowLog?: string;
+    }
   | { type: "error"; message: string };
 
 export interface WhisperModelOption {
