@@ -264,7 +264,7 @@ interface ProjectActions {
 
 export type ProjectStore = Project & ProjectActions;
 
-const reparse = (s: Pick<Project, "lyricsText" | "duration" | "sync">): LyricLine[] =>
+export const reparse = (s: Pick<Project, "lyricsText" | "duration" | "sync">): LyricLine[] =>
   parseLyrics(s.lyricsText, { duration: s.duration, introGateSec: s.sync.introGateSec });
 
 const initialLyrics = SAMPLE_LYRICS["ko-KR"];
