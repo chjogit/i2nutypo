@@ -144,3 +144,28 @@ describe("formatWindowLog", () => {
     expect(line).toContain("남김 2/3");
   });
 });
+
+describe("decodeWindow after a loop from the first word", () => {
+  it("decodes the whole window again without the bias", async () => {
+    // Seen on a real song: one word written 220 times, timed at the clip's end
+    const win: AudioWindow = { start: 9, end: 33.6, keepFrom: 0, keepTo: 33.1 };
+    const calls: [number, boolean][] = [];
+    const heard = await decodeWindow(win, async (from, to, p) => {
+      calls.push([from, p]);
+      if (!p) return Array.from({ length: 220 }, () => ({ text: "살랑이는", start: from + 30, end: to }));
+      return [...words(["살랑이는", "바람이", "맘을", "두드려", "와"], 11), said(14, 32)];
+    });
+    expect(calls).toEqual([
+      [9, false],
+      [9, true],
+    ]);
+    expect(heard.map((c) => c.text)).toEqual(["살랑이는", "바람이", "맘을", "두드려", "와", "말"]);
+  });
+
+  it("drops words timed past the audio they came from", async () => {
+    const heard = await decodeWindow(w, async (from) =>
+      from === w.start ? [said(11, 38), said(45, 46)] : [],
+    );
+    expect(heard).toHaveLength(1);
+  });
+});

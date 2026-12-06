@@ -10,6 +10,23 @@ export const LYRIC_TOKEN_BIAS = 1;
 /** Added to the token that continues the lyrics after the last 1, 2 or 3 written tokens. */
 export const CONTINUATION_BIAS = [0, 2, 3, 4];
 const MAX_ORDER = 3;
+/** Longest run of tokens checked for an immediate repeat. */
+const MAX_REPEAT_RUN = 6;
+
+/**
+ * True when the tokens end with the same run twice in a row ("와 와",
+ * "너 와 나 너 와 나"). A lyric that repeats itself once still gets its
+ * push the first time; the bias stops pushing a third copy.
+ */
+export function endsInRepeat(tokens: readonly number[]): boolean {
+  for (let k = 1; k <= MAX_REPEAT_RUN && 2 * k <= tokens.length; k++) {
+    let same = true;
+    for (let i = 0; i < k && same; i++)
+      same = tokens[tokens.length - 1 - i] === tokens[tokens.length - 1 - k - i];
+    if (same) return true;
+  }
+  return false;
+}
 
 export class LyricBias {
   private readonly vocab = new Set<number>();
@@ -46,11 +63,14 @@ export class LyricBias {
   /** Adjusts one row of next-token scores, given the tokens written so far. */
   apply(written: readonly (number | bigint)[], scores: Float32Array): void {
     if (this.vocab.size === 0) return;
-    const text: number[] = [];
-    for (let i = written.length - 1; i >= 0 && text.length < MAX_ORDER; i--) {
+    const recent: number[] = [];
+    for (let i = written.length - 1; i >= 0 && recent.length < 2 * MAX_REPEAT_RUN; i--) {
       const id = Number(written[i]);
-      if (id < this.textTokenLimit) text.unshift(id);
+      if (id < this.textTokenLimit) recent.unshift(id);
     }
+    // Whisper is repeating itself: pushing lyric tokens now only feeds the loop
+    if (endsInRepeat(recent)) return;
+    const text = recent.slice(-MAX_ORDER);
     for (const id of this.vocab) if (scores[id] > -Infinity) scores[id] += LYRIC_TOKEN_BIAS;
     // Only the longest context that the lyrics know is used
     for (let o = Math.min(MAX_ORDER, text.length); o >= 1; o--) {
