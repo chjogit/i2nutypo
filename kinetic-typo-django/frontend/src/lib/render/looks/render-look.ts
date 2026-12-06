@@ -338,7 +338,8 @@ function drawLyrics(r: LookRenderer, f: LookFrame, overPicture = true): Box | nu
   const box = surface ? drawOnSurface(f, surface, atRest, lyricsOn, overPicture) : lyricsOn(f.ctx);
   if (f.textBounds) f.textBounds.lyrics = box;
   f.ctx.restore();
-  if (hasOverlaps) drawOverlapLines(r, f, box);
+  // Each overlapping line comes in and leaves on its own, set beside where the main line rests
+  if (hasOverlaps) drawOverlapLines(f, { resting: (h) => atRest(h), moving: (h) => withMotion(h, atRest) });
   return box;
 }
 

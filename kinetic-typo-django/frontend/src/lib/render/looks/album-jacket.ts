@@ -366,10 +366,23 @@ function drawTitle(f: LookFrame, amount: number): void {
 }
 
 /** A thin sound line under the lyrics whose spikes jump with the beat. */
-function drawWave(f: LookFrame, amount: number): void {
-  const { ctx, H, style } = f;
+/** Height of the sound line (row 0) or the play bar (row 1) under the column. */
+function barY(f: LookFrame, row: 0 | 1): number {
   const col = layout(f).column;
-  const y = Math.min(col.y + col.h, f.subtitleVisible ? H * 0.8 : H * 0.92);
+  const y = Math.min(col.y + col.h, f.subtitleVisible ? f.H * 0.8 : f.H * 0.92);
+  return row === 0 ? y : y + minSide(f) * 0.035;
+}
+
+/** The point the sound line or play bar moves, turns and scales around (its middle). */
+function barPivot(f: LookFrame, row: 0 | 1): { x: number; y: number } {
+  const col = layout(f).column;
+  return { x: col.x + col.w / 2, y: barY(f, row) + (row === 0 ? 0 : minSide(f) * 0.02) };
+}
+
+function drawWave(f: LookFrame, amount: number): void {
+  const { ctx, style } = f;
+  const col = layout(f).column;
+  const y = barY(f, 0);
   const n = 64;
   const step = col.w / n;
   const tick = Math.floor(f.timeSec * 12);
@@ -388,9 +401,9 @@ function drawWave(f: LookFrame, amount: number): void {
 
 /** Play bar with elapsed and total time under the column. */
 function drawProgress(f: LookFrame, amount: number): void {
-  const { ctx, H, style } = f;
+  const { ctx, style } = f;
   const col = layout(f).column;
-  const y = Math.min(col.y + col.h, f.subtitleVisible ? H * 0.8 : H * 0.92) + minSide(f) * 0.035;
+  const y = barY(f, 1);
   const p = f.songEnd > 0 ? Math.min(1, f.timeSec / f.songEnd) : 0;
   const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   ctx.save();
@@ -448,10 +461,11 @@ function overlay(f: LookFrame): void {
       const mid = { x: col.x + col.w / 2, y: col.y + minSide(f) * 0.07 };
       withMoved(f, "title", mid, () => drawTitle(f, title));
     }
+    // The sound line and play bar go where the user drags them, without drifting like the scene's pieces
     const wave = amt(f, "wave");
-    if (wave > 0) drawWave(f, wave);
+    if (wave > 0) withMoved(f, "wave", barPivot(f, 0), () => drawWave(f, wave), true);
     const progress = amt(f, "progress");
-    if (progress > 0) drawProgress(f, progress);
+    if (progress > 0) withMoved(f, "progress", barPivot(f, 1), () => drawProgress(f, progress), true);
     const intro = amt(f, "intro");
     if (intro > 0) drawIntro(f, intro);
   }

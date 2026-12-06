@@ -17,7 +17,7 @@ import {
   MIN_LINE_SIZE,
 } from "@/lib/lyrics/line-options";
 import { splitManualBreaks } from "@/lib/lyrics/tokenize";
-import type { TextBounds } from "@/lib/render/text-bounds";
+import type { Box, TextBounds } from "@/lib/render/text-bounds";
 import { usePlaybackStore } from "@/store/playback-store";
 import { useProjectStore } from "@/store/project-store";
 
@@ -66,6 +66,8 @@ const boxLabel = (kind: BoxKey, v: number) =>
 const PAD = 6;
 const NUDGE = 0.01;
 const DRAG_THRESHOLD_PX = 3;
+/** Overlapping ("&") lines on screen at once that get their own drag box. */
+const MAX_OVERLAP_BOXES = 3;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -127,8 +129,13 @@ export function TextBoxOverlay({
   const badgeRef = useRef<HTMLSpanElement>(null);
   const indexRef = useRef(-1);
   const gestureRef = useRef<Gesture | null>(null);
+  // One small box per overlapping ("&") line on screen: it moves that line alone
+  const overlapRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const overlapIndexRef = useRef<number[]>([]);
   // With only bottom subtitles shown, the box is the subtitle box: its text can be edited, but moving and sizing do not apply
   const editOnly = useProjectStore((s) => s.subtitles.enabled && s.subtitles.display === "bottomOnly");
+  const editOnlyRef = useRef(editOnly);
+  editOnlyRef.current = editOnly;
   const [editing, setEditing] = useState<{
     index: number;
     text: string;
@@ -149,6 +156,34 @@ export function TextBoxOverlay({
       const t = usePlaybackStore.getState().currentTime;
       const dragging = gestureRef.current !== null;
       const index = dragging ? indexRef.current : activeIndex(project.lines, t, project.sync.introGateSec);
+      // Text boxes are recorded in canvas pixels (through the preview's quality scale)
+      const sx = canvas.clientWidth / canvas.width;
+      const sy = canvas.clientHeight / canvas.height;
+      const place = (target: HTMLDivElement, box: Box) => {
+        const left = clamp(box.x0 * sx - PAD, 0, canvas.clientWidth);
+        const top = clamp(box.y0 * sy - PAD, 0, canvas.clientHeight);
+        const right = clamp(box.x1 * sx + PAD, 0, canvas.clientWidth);
+        const bottom = clamp(box.y1 * sy + PAD, 0, canvas.clientHeight);
+        target.style.display = "block";
+        target.style.transform = `translate(${left}px, ${top}px)`;
+        target.style.width = `${Math.max(12, right - left)}px`;
+        target.style.height = `${Math.max(12, bottom - top)}px`;
+      };
+      const g = gestureRef.current;
+      const overlaps = editOnlyRef.current ? [] : (boundsRef.current.overlaps ?? []);
+      for (let k = 0; k < MAX_OVERLAP_BOXES; k++) {
+        const target = overlapRefs.current[k];
+        if (!target) continue;
+        // While one is dragged it keeps its line, even if the frame lists them in another order
+        const held = g?.kind === "move" && overlapIndexRef.current[k] === g.index;
+        const spot = held ? overlaps.find((o) => o.index === g.index) : overlaps[k];
+        if (!spot) {
+          target.style.display = "none";
+          continue;
+        }
+        overlapIndexRef.current[k] = spot.index;
+        place(target, spot.box);
+      }
       const box = boundsRef.current.lyrics;
       if (index < 0 || !box) {
         el.style.display = "none";
@@ -156,17 +191,7 @@ export function TextBoxOverlay({
         return;
       }
       indexRef.current = index;
-      // Text boxes are recorded in canvas pixels (through the preview's quality scale)
-      const sx = canvas.clientWidth / canvas.width;
-      const sy = canvas.clientHeight / canvas.height;
-      const left = clamp(box.x0 * sx - PAD, 0, canvas.clientWidth);
-      const top = clamp(box.y0 * sy - PAD, 0, canvas.clientHeight);
-      const right = clamp(box.x1 * sx + PAD, 0, canvas.clientWidth);
-      const bottom = clamp(box.y1 * sy + PAD, 0, canvas.clientHeight);
-      el.style.display = "block";
-      el.style.transform = `translate(${left}px, ${top}px)`;
-      el.style.width = `${Math.max(12, right - left)}px`;
-      el.style.height = `${Math.max(12, bottom - top)}px`;
+      place(el, box);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -174,13 +199,16 @@ export function TextBoxOverlay({
 
   const lineAt = (index: number) => useProjectStore.getState().lines[index];
 
-  const onBoxDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+  const onBoxDown = (e: ReactPointerEvent<HTMLDivElement>) => startMove(e, indexRef.current);
+
+  const startMove = (e: ReactPointerEvent<HTMLDivElement>, index: number) => {
     if (editOnly) return;
-    const line = lineAt(indexRef.current);
+    const line = lineAt(index);
     if (e.button !== 0 || !line) return;
+    e.stopPropagation();
     gestureRef.current = {
       kind: "move",
-      index: indexRef.current,
+      index,
       x: e.clientX,
       y: e.clientY,
       offsetX: line.offsetX,
@@ -288,9 +316,8 @@ export function TextBoxOverlay({
     }
   };
 
-  const startEdit = () => {
-    const line = lineAt(indexRef.current);
-    const el = boxRef.current;
+  const startEdit = (index = indexRef.current, el: HTMLElement | null = boxRef.current) => {
+    const line = lineAt(index);
     const canvas = canvasRef.current;
     if (!line || !el || !canvas) return;
     usePlaybackStore.getState().pause();
@@ -298,7 +325,7 @@ export function TextBoxOverlay({
     const c = canvas.getBoundingClientRect();
     const width = Math.min(c.width, Math.max(240, r.width));
     setEditing({
-      index: indexRef.current,
+      index,
       text: splitManualBreaks(line.rawText).join("\n"),
       left: clamp(r.left - c.left + r.width / 2 - width / 2, 0, c.width - width),
       top: clamp(r.top - c.top, 0, Math.max(0, c.height - 120)),
@@ -333,7 +360,7 @@ export function TextBoxOverlay({
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
-        onDoubleClick={startEdit}
+        onDoubleClick={() => startEdit()}
         onKeyDown={(e) => {
           const i = indexRef.current;
           if (i < 0) return;
@@ -382,6 +409,44 @@ export function TextBoxOverlay({
           className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-tide-600 px-1.5 py-0.5 text-[11px] font-medium text-zinc-950"
         />
       </div>
+      {!editOnly &&
+        Array.from({ length: MAX_OVERLAP_BOXES }, (_, k) => (
+          <div
+            key={k}
+            ref={(node) => {
+              overlapRefs.current[k] = node;
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label="겹치는 줄(&) 박스. 끌어서 이 줄만 옮기고, 두 번 클릭해 고칩니다. 화살표로 옮기기"
+            title="겹치는 줄(&): 끌어서 이 줄만 옮기기 · 두 번 클릭: 가사 고치기"
+            onPointerDown={(e) => startMove(e, overlapIndexRef.current[k] ?? -1)}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onDoubleClick={(e) => startEdit(overlapIndexRef.current[k] ?? -1, e.currentTarget)}
+            onKeyDown={(e) => {
+              const i = overlapIndexRef.current[k];
+              if (i === undefined || i < 0) return;
+              const step = e.shiftKey ? NUDGE * 5 : NUDGE;
+              const keys: Record<string, [number, number]> = {
+                ArrowLeft: [-step, 0],
+                ArrowRight: [step, 0],
+                ArrowUp: [0, -step],
+                ArrowDown: [0, step],
+              };
+              if (e.key === "Enter") {
+                e.preventDefault();
+                startEdit(i, e.currentTarget);
+              } else if (keys[e.key]) {
+                e.preventDefault();
+                nudge(i, ...keys[e.key]);
+              }
+            }}
+            style={{ display: "none" }}
+            className="pointer-events-auto absolute left-0 top-0 cursor-move touch-none rounded-sm border border-dashed border-amber-300/40 hover:border-amber-300 hover:bg-amber-300/5 focus:border-amber-300 focus:outline-none"
+          />
+        ))}
       {editing && (
         <div
           className="pointer-events-auto absolute space-y-1"
