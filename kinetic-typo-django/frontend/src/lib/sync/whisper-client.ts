@@ -60,7 +60,7 @@ export function transcribeInWorker(
   modelId: string,
   language: WhisperLanguage,
   callbacks: TranscribeCallbacks,
-  options: Pick<WhisperRequest, "lyrics" | "vocalsOnly"> = {},
+  options: Pick<WhisperRequest, "lyrics" | "vocalsOnly" | "mixAudio"> = {},
 ): TranscribeHandle {
   // Built next to the editor bundle: static/js/whisper-worker.js
   const worker = new Worker(new URL("./whisper-worker.js", import.meta.url), { type: "module" });
@@ -88,7 +88,9 @@ export function transcribeInWorker(
   });
 
   const req: WhisperRequest = { type: "transcribe", modelId, language, audio, ...options };
-  worker.postMessage(req, [audio.buffer]);
+  const transfer: Transferable[] = [audio.buffer];
+  if (options.mixAudio && options.mixAudio.buffer !== audio.buffer) transfer.push(options.mixAudio.buffer);
+  worker.postMessage(req, transfer);
 
   return {
     result,

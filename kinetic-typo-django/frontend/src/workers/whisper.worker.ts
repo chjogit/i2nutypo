@@ -15,6 +15,7 @@ import { LyricBias } from "@/lib/sync/lyric-bias";
 import {
   isSilent,
   decodeWindow,
+  type DecodeOptions,
   formatWindowLog,
   splitSegmentWords,
   type PassLog,
@@ -144,13 +145,10 @@ async function transcribe(
   const log: string[] = [];
   const sr = WHISPER_SAMPLE_RATE;
   /** Decodes song seconds [from, to) and returns the text in song time. */
-  const decode = async (
-    from: number,
-    to: number,
-    plain: boolean,
-    segments = false,
-  ): Promise<TranscriptChunk[]> => {
-    const samples = req.audio.subarray(Math.floor(from * sr), Math.ceil(to * sr));
+  const decode = async (from: number, to: number, opts: DecodeOptions): Promise<TranscriptChunk[]> => {
+    const { plain, segments = false } = opts;
+    const source = opts.mix && req.mixAudio ? req.mixAudio : req.audio;
+    const samples = source.subarray(Math.floor(from * sr), Math.ceil(to * sr));
     if (isSilent(samples)) return [];
     // A new list per call: generate() appends its own processors to it
     const logitsProcessor = new LogitsProcessorList();
@@ -174,7 +172,7 @@ async function transcribe(
   for (const [i, w] of windows.entries()) {
     // Whisper may stop after the first phrase of a sung window; the rest is decoded again from there
     const passes: PassLog[] = [];
-    const heard = await decodeWindow(w, decode, passes);
+    const heard = await decodeWindow(w, decode, passes, Boolean(req.mixAudio));
     const relative = heard.map((c) => ({ text: c.text, start: c.start - w.start, end: c.end - w.start }));
     const kept = placeWindowChunks(relative, w);
     chunks.push(...kept);

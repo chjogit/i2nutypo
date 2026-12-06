@@ -118,6 +118,8 @@ export interface PassLog {
   plain: boolean;
   /** Decoded with segment timestamps, split into words (see splitSegmentWords). */
   segments?: boolean;
+  /** Listened to the original mix instead of the separated vocals. */
+  mix?: boolean;
   /** A few of the words written, with their times, when none could be kept. */
   sample?: string;
   /** Words written, before a loop was cut. */
@@ -129,71 +131,92 @@ export interface PassLog {
   last: number | null;
 }
 
+/** How a decoding pass listens. */
+export interface DecodeOptions {
+  /** Without the lyric bias. */
+  plain: boolean;
+  /** Segment timestamps, split into words (see splitSegmentWords). */
+  segments?: boolean;
+  /** The original mix instead of the separated vocals. */
+  mix?: boolean;
+}
+
 export async function decodeWindow(
   w: AudioWindow,
-  decode: (from: number, to: number, plain: boolean, segments?: boolean) => Promise<TranscriptChunk[]>,
+  decode: (from: number, to: number, opts: DecodeOptions) => Promise<TranscriptChunk[]>,
   log?: PassLog[],
+  hasMix = false,
 ): Promise<TranscriptChunk[]> {
-  const valid = (c: TranscriptChunk, from: number) =>
-    c.start >= from - 0.05 && c.start < w.end - 0.05 && c.end >= c.start;
   const sampleOf = (all: readonly TranscriptChunk[]) =>
     all
       .slice(0, 3)
       .map((c) => `${c.text.trim()}@${clock(c.start)}`)
       .join(" ");
-  const heard: TranscriptChunk[] = [];
-  let from = w.start;
-  let heardUntil = -Infinity;
-  let plain = false;
-  for (let pass = 0; pass < MAX_WINDOW_PASSES && from < w.end; pass++) {
-    const all = await decode(from, w.end, plain);
-    // A loop is cut where it starts
+
+  /** One decoding pass over [from, end): loops cut, words timed outside the audio dropped. */
+  const pass = async (from: number, end: number, opts: DecodeOptions) => {
+    const all = await decode(from, end, opts);
     const loop = loopStart(all);
-    const cut = loop >= 0 ? all.slice(0, loop) : all;
     // A word timed outside the audio it came from (a loop's first word is put at the clip's end) was not heard
-    const got = cut.filter((c) => valid(c, from));
+    const got = (loop >= 0 ? all.slice(0, loop) : all).filter(
+      (c) => c.start >= from - 0.05 && c.start < end - 0.05 && c.end >= c.start,
+    );
     log?.push({
       from,
-      plain,
+      plain: opts.plain,
+      ...(opts.segments ? { segments: true } : {}),
+      ...(opts.mix ? { mix: true } : {}),
       ...(got.length === 0 && all.length > 0 ? { sample: sampleOf(all) } : {}),
       written: all.length,
       loop,
       first: got.length ? got[0].start : null,
       last: got.length ? got[got.length - 1].end : null,
     });
-    heard.push(...got.filter((c) => (c.start + c.end) / 2 >= heardUntil));
-    for (const c of got) heardUntil = Math.max(heardUntil, c.end);
-    const failed = got.length === 0 || loop >= 0;
-    if (failed && !plain) {
-      // The lyric bias can tip Whisper into a loop from its first word; the window is then
-      // decoded again without it, from where the good words end, or from the same start
-      plain = true;
-      const next = got.length >= MIN_GOOD_WORDS ? resumePoint(got, from, w) : from;
+    return { got, loop };
+  };
+
+  /** Word-timed passes over a span, resuming where the text stops (see resumePoint). */
+  const listen = async (span: AudioWindow, mix: boolean) => {
+    const heard: TranscriptChunk[] = [];
+    let from = span.start;
+    let heardUntil = -Infinity;
+    let plain = false;
+    for (let n = 0; n < MAX_WINDOW_PASSES && from < span.end; n++) {
+      const { got, loop } = await pass(from, span.end, { plain, mix });
+      heard.push(...got.filter((c) => (c.start + c.end) / 2 >= heardUntil));
+      for (const c of got) heardUntil = Math.max(heardUntil, c.end);
+      const failed = got.length === 0 || loop >= 0;
+      if (failed && !plain) {
+        // The lyric bias can tip Whisper into a loop from its first word; the span is then
+        // decoded again without it, from where the good words end, or from the same start
+        plain = true;
+        const next = got.length >= MIN_GOOD_WORDS ? resumePoint(got, from, span) : from;
+        if (next === null) break;
+        from = next;
+        continue;
+      }
+      plain = failed;
+      const next = resumePoint(got, from, span);
       if (next === null) break;
       from = next;
-      continue;
     }
-    plain = failed;
-    const next = resumePoint(got, from, w);
-    if (next === null) break;
-    from = next;
+    return heard;
+  };
+
+  const heard = await listen(w, false);
+  // Separation can leave a stretch Whisper takes for no speech (it writes stock phrases timed
+  // past the clip) while the original mix is heard fine there: the unheard opening of the
+  // window, or all of it, is listened to again in the mix
+  const firstHeard = heard.length ? heard[0].start : w.end;
+  if (hasMix && firstHeard - w.start >= RESUME_GAP_SEC) {
+    const span: AudioWindow = { ...w, end: Math.min(w.end, firstHeard + EDGE_SEC), keepTo: firstHeard };
+    const fromMix = (await listen(span, true)).filter((c) => (c.start + c.end) / 2 < firstHeard);
+    heard.unshift(...fromMix);
   }
   if (heard.length === 0) {
     // Word timing can fail on a whole window (every word timed outside it) while the
     // text is right; segment timing, split into words, still places the lines
-    const all = await decode(w.start, w.end, true, true);
-    const loop = loopStart(all);
-    const got = (loop >= 0 ? all.slice(0, loop) : all).filter((c) => valid(c, w.start));
-    log?.push({
-      from: w.start,
-      plain: true,
-      segments: true,
-      ...(got.length === 0 && all.length > 0 ? { sample: sampleOf(all) } : {}),
-      written: all.length,
-      loop,
-      first: got.length ? got[0].start : null,
-      last: got.length ? got[got.length - 1].end : null,
-    });
+    const { got } = await pass(w.start, w.end, { plain: true, segments: true, mix: hasMix });
     heard.push(...got);
   }
   return heard;
@@ -330,7 +353,7 @@ export function formatWindowLog(
     const what = p.written === 0 ? "글자 없음" : `${p.written}단어`;
     const span = p.first !== null && p.last !== null ? ` ${clock(p.first)}~${clock(p.last)}` : "";
     const loop = p.loop >= 0 ? `, ${p.loop}단어 뒤 반복 잘라냄` : "";
-    const kind = p.segments ? "(구간 시간)" : p.plain ? "(가중치 없음)" : "";
+    const kind = (p.mix ? "(원곡)" : "") + (p.segments ? "(구간 시간)" : p.plain ? "(가중치 없음)" : "");
     const sample = p.sample ? ` [버림: ${p.sample}]` : "";
     return `${i + 1}차 ${clock(p.from)}부터${kind}: ${what}${span}${loop}${sample}`;
   });

@@ -64,7 +64,7 @@ describe("decodeWindow", () => {
 
   it("drops the lyric bias after a pass that wrote nothing", async () => {
     const plain: boolean[] = [];
-    const heard = await decodeWindow(w, async (from, _to, p) => {
+    const heard = await decodeWindow(w, async (from, _to, { plain: p }) => {
       plain.push(p);
       return p ? [said(from + 1, 38)] : [];
     });
@@ -109,7 +109,7 @@ describe("loopStart", () => {
 describe("decodeWindow with a loop", () => {
   it("cuts the loop and decodes the rest without the lyric bias", async () => {
     const plain: boolean[] = [];
-    const heard = await decodeWindow(w, async (from, _to, p) => {
+    const heard = await decodeWindow(w, async (from, _to, { plain: p }) => {
       plain.push(p);
       if (!p) return [...words(["살랑이는", "바람이"], 11), ...words(Array(12).fill("와"), 12)];
       return words(["파랗게", "물든", "저", "하늘"], Math.max(from, 16)).concat(said(20, 38));
@@ -133,7 +133,7 @@ describe("formatWindowLog", () => {
     const passes: PassLog[] = [];
     await decodeWindow(
       w,
-      async (from, _to, p) =>
+      async (from, _to, { plain: p }) =>
         p ? [] : [...words(["살랑이는", "바람이"], 11), ...words(Array(6).fill("와"), 12)],
       passes,
     );
@@ -151,7 +151,7 @@ describe("decodeWindow after a loop from the first word", () => {
     // Seen on a real song: one word written 220 times, timed at the clip's end
     const win: AudioWindow = { start: 9, end: 33.6, keepFrom: 0, keepTo: 33.1 };
     const calls: [number, boolean][] = [];
-    const heard = await decodeWindow(win, async (from, to, p) => {
+    const heard = await decodeWindow(win, async (from, to, { plain: p }) => {
       calls.push([from, p]);
       if (!p) return Array.from({ length: 220 }, () => ({ text: "살랑이는", start: from + 30, end: to }));
       return [...words(["살랑이는", "바람이", "맘을", "두드려", "와"], 11), said(14, 32)];
@@ -178,7 +178,7 @@ describe("segment fallback", () => {
     const passes: PassLog[] = [];
     const heard = await decodeWindow(
       win,
-      async (from, to, p, seg) => {
+      async (from, to, { plain: p, segments: seg }) => {
         calls.push(`${from}${p ? "p" : ""}${seg ? "s" : ""}`);
         if (seg) return splitSegmentWords([{ text: " 살랑이는 바람이 맘을 두드려 와", start: 11, end: 15 }]);
         return [{ text: "살랑이는", start: from + 30, end: to }];
@@ -198,5 +198,55 @@ describe("segment fallback", () => {
       [" 가", 10, 11],
       [" 나다", 11, 13],
     ]);
+  });
+});
+
+describe("mix fallback", () => {
+  it("listens to the original mix where the separated vocals give no words at the window's start", async () => {
+    const win: AudioWindow = { start: 0, end: 30, keepFrom: 0, keepTo: 29.5 };
+    const passes: PassLog[] = [];
+    const heard = await decodeWindow(
+      win,
+      async (from, to, { mix }) => {
+        if (mix)
+          return [
+            { text: " 마음이", start: from + 1, end: from + 2 },
+            { text: " 돌아가", start: from + 3, end: from + 4 },
+          ];
+        // The vocals are only heard from 20 s on
+        return from < 20
+          ? [
+              { text: " 하늘", start: 20, end: 21 },
+              { text: " 위로", start: 21, end: 22 },
+            ]
+          : [];
+      },
+      passes,
+      true,
+    );
+    expect(heard.map((c) => c.text.trim()).slice(0, 2)).toEqual(["마음이", "돌아가"]);
+    expect(heard.map((c) => c.text.trim())).toContain("하늘");
+    expect(heard.every((c, i) => i === 0 || c.start >= heard[i - 1].start)).toBe(true);
+    expect(formatWindowLog(win, passes, heard.length, heard.length)).toContain("(원곡)");
+  });
+
+  it("does not use the mix when the vocals are heard from the start", async () => {
+    const win: AudioWindow = { start: 0, end: 30, keepFrom: 0, keepTo: 29.5 };
+    let mixCalls = 0;
+    await decodeWindow(
+      win,
+      async (from, _to, { mix }) => {
+        if (mix) mixCalls++;
+        return from < 1
+          ? [
+              { text: " 가", start: 0.5, end: 1 },
+              { text: " 나", start: 27, end: 28 },
+            ]
+          : [];
+      },
+      undefined,
+      true,
+    );
+    expect(mixCalls).toBe(0);
   });
 });

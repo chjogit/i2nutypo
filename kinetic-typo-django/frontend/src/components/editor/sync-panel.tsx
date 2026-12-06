@@ -218,6 +218,8 @@ export function SyncPanel() {
         setPhase({ kind: "decoding" });
         pcm = await decodeForWhisper(audio.objectUrl);
       }
+      // Where the separated vocals give no words, the worker listens to the original mix
+      const mixAudio = separated && !useLocal ? await decodeForWhisper(audio.objectUrl) : undefined;
       const callbacks = {
         onStatus: (status: "loading-model" | "transcribing") =>
           setPhase((prev) =>
@@ -232,7 +234,7 @@ export function SyncPanel() {
       };
       const job = useLocal
         ? transcribeLocal(pcm, localModelId, language, callbacks)
-        : transcribeInWorker(pcm, modelId, language, callbacks, { lyrics, vocalsOnly: separated });
+        : transcribeInWorker(pcm, modelId, language, callbacks, { lyrics, vocalsOnly: separated, mixAudio });
       jobRef.current = job;
       const { chunks, text, mode, windowLog } = await job.result;
       jobRef.current = null;
