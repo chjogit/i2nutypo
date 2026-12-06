@@ -6,6 +6,7 @@ import {
   loopStart,
   resumePoint,
   type AudioWindow,
+  splitSegmentWords,
   type PassLog,
 } from "../windows";
 
@@ -167,5 +168,35 @@ describe("decodeWindow after a loop from the first word", () => {
       from === w.start ? [said(11, 38), said(45, 46)] : [],
     );
     expect(heard).toHaveLength(1);
+  });
+});
+
+describe("segment fallback", () => {
+  it("decodes the window with segment timing when every word was timed outside it", async () => {
+    const win: AudioWindow = { start: 9, end: 33.6, keepFrom: 0, keepTo: 33.1 };
+    const calls: string[] = [];
+    const passes: PassLog[] = [];
+    const heard = await decodeWindow(
+      win,
+      async (from, to, p, seg) => {
+        calls.push(`${from}${p ? "p" : ""}${seg ? "s" : ""}`);
+        if (seg) return splitSegmentWords([{ text: " 살랑이는 바람이 맘을 두드려 와", start: 11, end: 15 }]);
+        return [{ text: "살랑이는", start: from + 30, end: to }];
+      },
+      passes,
+    );
+    expect(calls.at(-1)).toBe("9ps");
+    expect(heard.map((c) => c.text.trim())).toEqual(["살랑이는", "바람이", "맘을", "두드려", "와"]);
+    const line = formatWindowLog(win, passes, heard.length, heard.length);
+    expect(line).toContain("(구간 시간)");
+    expect(line).toContain("[버림: 살랑이는@0:39.0]");
+  });
+
+  it("spreads a segment's words over it by length", () => {
+    const words = splitSegmentWords([{ text: " 가 나다", start: 10, end: 13 }]);
+    expect(words.map((c) => [c.text, c.start, c.end])).toEqual([
+      [" 가", 10, 11],
+      [" 나다", 11, 13],
+    ]);
   });
 });
