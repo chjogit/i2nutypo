@@ -1,6 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { FEATURES_NOW } from "@/lib/mode/mode";
 import { loadProject } from "@/lib/session/shared-song";
+import { clearHistory, startHistory } from "@/store/history";
+import { UndoButtons, useUndoShortcuts } from "./undo-controls";
 import {
   DEFAULT_LEFT,
   DEFAULT_RIGHT,
@@ -169,10 +171,11 @@ function Toolbar() {
         레이아웃·대비·패널 폭은 이 브라우저에 저장되어 다음에 열어도 그대로입니다. 패널 사이 경계를 끌면 폭이
         바뀌고, 두 번 누르면 원래대로 돌아갑니다. 타임라인 위 경계도 같은 방식입니다.
       </Tip>
+      <UndoButtons className="ml-auto" />
       <button
         type="button"
         onClick={() => set({ paletteOpen: true })}
-        className="ml-auto flex items-center gap-2 rounded-md border border-zinc-800 px-2 py-0.5 text-zinc-300 hover:border-tide-500"
+        className="flex items-center gap-2 rounded-md border border-zinc-800 px-2 py-0.5 text-zinc-300 hover:border-tide-500"
       >
         빠른 작업
         <kbd className="rounded border border-zinc-700 px-1 font-mono text-[11px] text-zinc-400">Ctrl K</kbd>
@@ -189,9 +192,12 @@ function Toolbar() {
  */
 export function StudioShell() {
   useEffect(() => {
-    void loadProject();
+    // Loading the saved project and the shared song is where history starts, not a step
+    startHistory();
+    void loadProject().then(clearHistory);
     useLayoutStore.getState().load();
   }, []);
+  useUndoShortcuts();
 
   const { preset, contrast, leftWidth, rightWidth, leftOpen, rightOpen, set } = useLayoutStore();
 

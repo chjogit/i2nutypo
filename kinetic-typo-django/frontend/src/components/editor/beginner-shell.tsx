@@ -7,6 +7,8 @@ import { getLookPreset } from "@/lib/render/looks/presets";
 import { recommendThemes } from "@/lib/render/looks/theme-advisor";
 import { useProjectStore } from "@/store/project-store";
 import { loadProject } from "@/lib/session/shared-song";
+import { clearHistory, startHistory } from "@/store/history";
+import { UndoButtons, useUndoShortcuts } from "./undo-controls";
 import { useLayoutStore } from "@/store/layout-store";
 import { AlbumCoverPicker } from "./album-cover-picker";
 import { AudioInput } from "./audio-input";
@@ -232,9 +234,12 @@ function LyricLook() {
  */
 export function BeginnerShell() {
   useEffect(() => {
-    void loadProject();
+    // Loading the saved project and the shared song is where history starts, not a step
+    startHistory();
+    void loadProject().then(clearHistory);
     useLayoutStore.getState().load();
   }, []);
+  useUndoShortcuts();
 
   const [themePicked, setThemePicked] = useState(false);
   const hasAudio = useProjectStore((s) => s.audio.kind === "upload");
@@ -298,6 +303,7 @@ export function BeginnerShell() {
           </StepCard>
         </div>
         <div className="lg:sticky lg:top-4 lg:self-start">
+          <UndoButtons className="mb-2 w-fit" />
           <div className="border border-zinc-800 bg-zinc-900/40">
             <Preview />
           </div>
