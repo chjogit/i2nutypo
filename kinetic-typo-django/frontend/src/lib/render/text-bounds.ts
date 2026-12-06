@@ -13,6 +13,8 @@ export interface TextBounds {
   lyrics: Box | null;
   /** Movable theme elements drawn this frame, at their pivot (canvas pixels), for the preview's drag handles. */
   elements?: ElementSpot[];
+  /** Overlapping ("&") lines drawn this frame (canvas pixels), each with its index in the project's lines. */
+  overlaps?: { index: number; box: Box }[];
 }
 
 export interface ElementSpot {

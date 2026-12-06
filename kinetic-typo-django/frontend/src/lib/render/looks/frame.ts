@@ -27,6 +27,14 @@ export interface LookFrame {
   nextLine: LyricLine | null;
   /** Overlapping ("&") lines sung over `line` this frame, drawn smaller beside it. */
   overlaps?: readonly LyricLine[];
+  /**
+   * For each of overlaps, the main line it is sung over (the last plain line
+   * before it), or null. Its resting place, not its motion, sets where the
+   * overlapping line sits.
+   */
+  overlapParents?: readonly (LyricLine | null)[];
+  /** For each of overlaps, its index in the project's lines (for the preview's drag boxes). */
+  overlapIndices?: readonly number[];
   lineElapsed: number;
   /** 0..1 through the active line. */
   lineProgress: number;
@@ -161,9 +169,18 @@ export function drawCharacterLayer(
  * that it floats, moves to a new place each line, or is drawn on again, as
  * the theme element motion setting says.
  */
-export function withMoved(f: LookFrame, id: string, pivot: { x: number; y: number }, draw: () => void): void {
+export function withMoved(
+  f: LookFrame,
+  id: string,
+  pivot: { x: number; y: number },
+  draw: () => void,
+  /** Placed by the user only: the elements' drifting and hopping (elementMotion) leave it alone. */
+  fixed = false,
+): void {
   const st = getLookElement(f.style.lookElements, f.preset, id);
-  const pose = elementPose(f.style.elementMotion, `${f.preset}.${id}`, f.timeSec, f.hop, f.W, f.H);
+  const pose = fixed
+    ? { dx: 0, dy: 0, rot: 0, reveal: 1, revealShape: 0 }
+    : elementPose(f.style.elementMotion, `${f.preset}.${id}`, f.timeSec, f.hop, f.W, f.H);
   const dx = (st.x ?? 0) * f.W + pose.dx;
   const dy = (st.y ?? 0) * f.H + pose.dy;
   const rot = (((st.rot ?? 0) + pose.rot) * Math.PI) / 180;

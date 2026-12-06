@@ -122,6 +122,22 @@ export function gapAt(lines: readonly LyricLine[], timeSec: number): { from: num
 }
 
 /**
+ * The main line an overlapping ("&") line is sung over: the last plain line
+ * that starts no later than it, or null.
+ */
+export function overlapParent(lines: readonly LyricLine[], overlap: LyricLine): LyricLine | null {
+  let parent: LyricLine | null = null;
+  for (const l of lines) {
+    if (l === overlap) break;
+    if (!l.overlap && l.startTime <= overlap.startTime + 1e-6) parent = l;
+  }
+  if (parent) return parent;
+  // Sorted lines can put the overlapping one first on a tie; look past it
+  for (const l of lines) if (!l.overlap && l.startTime <= overlap.startTime + 1e-6) parent = l;
+  return parent;
+}
+
+/**
  * Lines on screen at timeSec: the main one and the overlapping ("&") ones sung
  * over it. An overlapping line that outlasts its main line takes its place.
  */
@@ -237,6 +253,7 @@ function drawFrame(input: FrameInput): void {
   if (input.bounds) {
     input.bounds.lyrics = null;
     if (input.bounds.elements) input.bounds.elements.length = 0;
+    if (input.bounds.overlaps) input.bounds.overlaps.length = 0;
   }
   const fx = effectiveFx(input.style, input.fx);
   const layer = input.layer ?? "full";
@@ -302,6 +319,8 @@ function drawFrame(input: FrameInput): void {
         nextLine: active?.next ?? null,
         gap: activeLine || overlaps.length > 0 ? null : gapAt(lines, timeSec),
         overlaps,
+        overlapParents: overlaps.map((o) => overlapParent(lines, o)),
+        overlapIndices: overlaps.map((o) => lines.indexOf(o)),
         lineElapsed,
         lineProgress: Math.min(1, Math.max(0, lineElapsed / lineDur)),
         songEnd: lines.reduce((end, l) => Math.max(end, l.endTime), 0),
