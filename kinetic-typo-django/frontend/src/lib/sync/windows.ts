@@ -77,18 +77,22 @@ export function resumePoint(heard: readonly TranscriptChunk[], from: number, w: 
 
 /**
  * Decodes one window, resuming where the text stopped (see resumePoint).
- * `decode(from, to)` returns text in song time; a word heard again at a seam
- * is kept once.
+ * `decode(from, to, plain)` returns text in song time (`plain`: without the
+ * lyric bias, tried after a pass that wrote nothing); a word heard again at a
+ * seam is kept once.
  */
 export async function decodeWindow(
   w: AudioWindow,
-  decode: (from: number, to: number) => Promise<TranscriptChunk[]>,
+  decode: (from: number, to: number, plain: boolean) => Promise<TranscriptChunk[]>,
 ): Promise<TranscriptChunk[]> {
   const heard: TranscriptChunk[] = [];
   let from = w.start;
   let heardUntil = -Infinity;
+  let plain = false;
   for (let pass = 0; pass < MAX_WINDOW_PASSES && from < w.end; pass++) {
-    const got = await decode(from, w.end);
+    const got = await decode(from, w.end, plain);
+    // After a pass with no text, the next one decodes without the lyric bias
+    plain = got.length === 0;
     heard.push(...got.filter((c) => (c.start + c.end) / 2 >= heardUntil));
     for (const c of got) heardUntil = Math.max(heardUntil, c.end);
     const next = resumePoint(got, from, w);
