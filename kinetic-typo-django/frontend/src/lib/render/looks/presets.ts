@@ -446,7 +446,7 @@ export const LOOK_ELEMENTS: Record<ThemedPresetId, readonly LookElementDef[]> = 
     dc("bands", "사선 그림자 띠", 0.6),
     dc("bokeh", "시작 전 빛망울", 0.8),
     dc("particles", "눈송이와 별", 0.6, false),
-    mv(ov("title", "곡 제목과 크레딧", 1)),
+    mv(ov("title", "곡 제목", 1)),
     mv(ov("wave", "소리 선", 0.8)),
     mv(ov("progress", "재생 바", 0.8, false)),
     ov("intro", "시작 전 카운트", 0.8),
@@ -467,6 +467,8 @@ export const LOOK_ELEMENTS: Record<ThemedPresetId, readonly LookElementDef[]> = 
     xt(dc("beat", "비트에 맞춰 빛남", 0.5, false)),
     xt(dc("pattern", "생성 배경 무늬", 0.7, false)),
     xt(dc("keywords", "가사 단어에 맞춘 그림", 0.6)),
+    // Added after the extras: the credit used to be drawn with the title
+    mv(ov("credit", "크레딧", 1)),
   ],
   pop_cutout: [
     xt(sc("scenery", "기본 풍경 (그림 없을 때)", 0.8)),
@@ -905,6 +907,17 @@ export function sanitizeMixLooks(saved: unknown): ThemedPresetId[] {
 export const lookElementKey = (preset: LookPresetId, id: string): string => `${preset}.${id}`;
 
 /** The element's saved state, or its default. */
+/** A theme's main (non-extra) elements in the order the side panel lists them: an element added at
+ * the end of LOOK_ELEMENTS for saving can sit next to the one it belongs with. */
+export function listedElements(preset: ThemedPresetId): LookElementDef[] {
+  const main = LOOK_ELEMENTS[preset].filter((d) => !d.extra);
+  const credit = main.find((d) => d.id === "credit");
+  if (preset !== "album_jacket" || !credit) return main;
+  const rest = main.filter((d) => d !== credit);
+  const at = rest.findIndex((d) => d.id === "title") + 1;
+  return [...rest.slice(0, at), credit, ...rest.slice(at)];
+}
+
 export function getLookElement(
   elements: Readonly<Record<string, LookElementState>>,
   preset: LookPresetId,

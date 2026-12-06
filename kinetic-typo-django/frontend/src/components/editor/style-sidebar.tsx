@@ -14,6 +14,7 @@ import {
   getLookPreset,
   LOOK_ELEMENTS,
   isThemedPresetId,
+  listedElements,
   LOOK_PRESETS_LISTED,
   lookElementKey,
   lyricLookOf,
@@ -58,6 +59,7 @@ import { ELEMENT_MOTIONS } from "@/lib/timeline-fx/defs";
 import type { BgPattern, ElementMotionMode } from "@/types/project";
 import { BG_PATTERN_LABELS, BG_PATTERNS } from "@/lib/render/looks/generative-bg";
 import { FinishPanel } from "./finish-panel";
+import { AlbumLpControl, CreditPlacementControl } from "./album-lp-control";
 
 const COLOR_FIELDS: Array<{
   key: keyof Pick<StyleSettings, "bgColor" | "textColor" | "accentColor" | "secondaryColor">;
@@ -440,7 +442,8 @@ function ThemeBlock({ id, count, target }: { id: ThemedPresetId; count: number; 
         {!target.clip && roleButton("이 색 쓰기", false, () => applyPalette(id))}
       </div>
       <MotionChips id={id} isLyric={isLyric} />
-      {LOOK_ELEMENTS[id].filter((def) => !def.extra).map(row)}
+      {listedElements(id).map(row)}
+      {id === "album_jacket" && <AlbumLpControl />}
       <Fold
         defaultOpen={false}
         className="space-y-1.5 rounded-md border border-zinc-800/70 px-2 py-1.5"
@@ -856,10 +859,10 @@ function ThemeTab() {
         title="곡 제목 · 크레딧"
         right={
           <Tip>
-            앨범 자켓은 제목 줄로, 다른 테마는 첫 가사 전 오프닝과 마지막 가사 뒤 엔딩 카드로 테마마다 다르게
-            보여 줍니다(요소 &quot;오프닝 · 엔딩 제목 카드&quot;로 끄고 켭니다). 비워 두면 그리지 않습니다.
-            앨범 자켓은 오른쪽 일러스트 칸에서 앨범 커버를 따로 올릴 수 있고, 없으면 배경 이미지가 커버로
-            쓰입니다.
+            곡 제목과 크레딧은 따로 그립니다. 앨범 자켓은 요소 &quot;곡 제목&quot;과 &quot;크레딧&quot;으로
+            각각 끄고 켜며, 다른 테마는 첫 가사 전 오프닝과 마지막 가사 뒤 엔딩 카드로 보여 줍니다(요소
+            &quot;오프닝 · 엔딩 제목 카드&quot;). 비워 두면 그리지 않습니다. 앨범 자켓은 오른쪽 일러스트
+            칸에서 앨범 커버를 따로 올릴 수 있고, 없으면 배경 이미지가 커버로 쓰입니다.
           </Tip>
         }
       >
@@ -877,6 +880,7 @@ function ThemeTab() {
           aria-label="크레딧"
           className="w-full rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-tide-500 focus:outline-none"
         />
+        <CreditPlacementControl />
       </Fold>
     </div>
   );

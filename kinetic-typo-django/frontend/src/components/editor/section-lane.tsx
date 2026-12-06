@@ -143,6 +143,7 @@ function Storyboard({ sections }: { sections: readonly Section[] }) {
         subtitles: project.subtitles,
         introGateSec: project.sync.introGateSec,
         particles: createParticles(),
+        duration: project.duration,
         energy: 0,
         animateParticles: false,
         images,

@@ -7,7 +7,7 @@ const SUBTITLE_FADE_IN_SEC = 0.18;
 /** Between the main line's text and an overlapping line's in the same row. */
 const OVERLAP_SEPARATOR = " / ";
 /** Subtitle sizes are given at this canvas height and scaled from it. */
-const REFERENCE_HEIGHT = 720;
+export const REFERENCE_HEIGHT = 720;
 
 type SubtitleLine = Pick<LyricLine, "cleanText" | "pronText" | "transText">;
 

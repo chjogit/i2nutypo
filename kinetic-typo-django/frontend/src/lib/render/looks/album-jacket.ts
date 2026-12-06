@@ -17,8 +17,11 @@ import {
   type LookFrame,
   type LookRenderer,
 } from "./frame";
+import { DEFAULT_ALBUM_LP, lpOutAt } from "./album-lp";
+import { creditAtSubtitle, drawCreditAtSubtitle } from "./credit";
 import { drawImageRect, type LoadedImage, type Rect } from "./illustration";
 import { drawParticles } from "./kit";
+import { getLookElement } from "./presets";
 import { hash01, withAlpha } from "./noise";
 import { gapAfter, rowWidth, wrapWords } from "./words";
 
@@ -37,11 +40,15 @@ interface Layout {
   column: Rect;
 }
 
+/** True when the record comes out of the sleeve at the start and goes back at the end. */
+const lpSlides = (f: LookFrame): boolean => f.style.albumLp?.on === true;
+
 function layout(f: LookFrame): Layout {
   const { W, H } = f;
   const pulse = 1 + f.energy * 0.025 * amt(f, "pulse");
-  const vinyl = amt(f, "vinyl") > 0;
-  const jacket = amt(f, "jacket") > 0;
+  // The slide needs both the record and its sleeve, so it shows them even when switched off
+  const vinyl = amt(f, "vinyl") > 0 || lpSlides(f);
+  const jacket = amt(f, "jacket") > 0 || lpSlides(f);
   const both = vinyl && jacket;
   if (isPortrait(f)) {
     const r = Math.min(W * 0.3, H * 0.17) * pulse;
@@ -209,6 +216,31 @@ function drawSleeve(f: LookFrame, r: Rect, depth: number): void {
   ctx.restore();
 }
 
+/**
+ * The record partway out of the sleeve: inside it sits at the sleeve's middle,
+ * a little smaller so it hides behind it, and slides to its own place. Both
+ * can be moved by the user, so the way in follows the sleeve's offset.
+ */
+function slidDisc(
+  f: LookFrame,
+  disc: Layout["disc"],
+  sleeve: Rect,
+  mid: { x: number; y: number },
+): Layout["disc"] {
+  const p = lpOutAt(f.timeSec, f.songLength ?? Infinity, f.style.albumLp ?? DEFAULT_ALBUM_LP);
+  if (p >= 1) return disc;
+  const own = getLookElement(f.style.lookElements, f.preset, "vinyl");
+  const box = getLookElement(f.style.lookElements, f.preset, "jacket");
+  const inX = mid.x + ((box.x ?? 0) - (own.x ?? 0)) * f.W;
+  const inY = mid.y + ((box.y ?? 0) - (own.y ?? 0)) * f.H;
+  const inR = Math.min(disc.r, sleeve.w * 0.47);
+  return {
+    x: inX + (disc.x - inX) * p,
+    y: inY + (disc.y - inY) * p,
+    r: inR + (disc.r - inR) * p,
+  };
+}
+
 function scene(f: LookFrame): void {
   const { ctx, W, H, style } = f;
   const full: Rect = { x: 0, y: 0, w: W, h: H };
@@ -235,20 +267,38 @@ function scene(f: LookFrame): void {
   decor(f);
 
   const { disc, sleeve } = layout(f);
-  const vinyl = amt(f, "vinyl");
-  const jacket = amt(f, "jacket");
-  if (vinyl > 0) withMoved(f, "vinyl", disc, () => drawVinyl(f, disc, vinyl));
+  const slides = lpSlides(f);
+  // Switched-off pieces shown for the slide use their default strength (spin 0.4, sleeve 0.8)
+  const vinyl = amt(f, "vinyl") || (slides ? 0.4 : 0);
+  const jacket = amt(f, "jacket") || (slides ? 0.8 : 0);
   const sleeveMid = { x: sleeve.x + sleeve.w / 2, y: sleeve.y + sleeve.h / 2 };
+  if (vinyl > 0) {
+    const shown = slides ? slidDisc(f, disc, sleeve, sleeveMid) : disc;
+    withMoved(f, "vinyl", disc, () => drawVinyl(f, shown, vinyl));
+  }
   if (jacket > 0) withMoved(f, "jacket", sleeveMid, () => drawSleeve(f, sleeve, jacket));
 
   drawCharacterLayer(f, { bounce: f.energy * 0.4, tilt: 0 });
 }
 
+/** True when the credit line takes a row in the column under the title. */
+function creditInColumn(f: LookFrame): boolean {
+  return amt(f, "credit") > 0 && !creditAtSubtitle(f) && f.style.coverCredit.trim() !== "";
+}
+
+/** True when the title row is drawn in the column. */
+function titleInColumn(f: LookFrame): boolean {
+  return amt(f, "title") > 0 && f.style.coverTitle.trim() !== "";
+}
+
 /** Where the title block ends, so the lyrics start under it. */
 function titleBottom(f: LookFrame, col: Rect): number {
-  if (f.mixed || amt(f, "title") <= 0 || f.style.coverTitle.trim() === "") return col.y;
+  if (f.mixed) return col.y;
   const s = minSide(f);
-  return col.y + s * 0.11 + (f.style.coverCredit.trim() ? s * 0.045 : 0);
+  const title = titleInColumn(f);
+  const credit = creditInColumn(f);
+  if (!title && !credit) return col.y;
+  return col.y + (title ? s * 0.11 : s * 0.02) + (credit ? s * 0.045 : 0);
 }
 
 function lyrics(f: LookFrame): void {
@@ -333,7 +383,7 @@ function lyrics(f: LookFrame): void {
   ctx.restore();
 }
 
-/** Song title in heavy slanted type with the credit line under it. */
+/** Song title in heavy slanted type at the top of the column. */
 function drawTitle(f: LookFrame, amount: number): void {
   const { ctx, style } = f;
   const title = style.coverTitle.trim();
@@ -355,13 +405,28 @@ function drawTitle(f: LookFrame, amount: number): void {
   ctx.shadowBlur = size * 0.2;
   ctx.fillStyle = style.textColor;
   ctx.fillText(title, x, col.y + s * 0.085);
+  ctx.restore();
+}
+
+/** Baseline of the credit row in the column: under the title, or at the top without one. */
+function creditY(f: LookFrame, col: Rect): number {
+  return col.y + minSide(f) * (titleInColumn(f) ? 0.125 : 0.04);
+}
+
+/** The credit line on its own row under the title. */
+function drawCredit(f: LookFrame, amount: number): void {
+  const { ctx, style } = f;
   const credit = style.coverCredit.trim();
-  if (credit) {
-    ctx.shadowBlur = 0;
-    ctx.font = `600 ${s * 0.024}px ${style.accentFont}`;
-    ctx.fillStyle = withAlpha(style.textColor, 0.75);
-    ctx.fillText(credit, x, col.y + s * 0.125, col.w);
-  }
+  if (!credit) return;
+  const col = layout(f).column;
+  const portrait = isPortrait(f);
+  ctx.save();
+  ctx.globalAlpha = amount;
+  ctx.font = `600 ${minSide(f) * 0.024}px ${style.accentFont}`;
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = portrait ? "center" : "left";
+  ctx.fillStyle = withAlpha(style.textColor, 0.75);
+  ctx.fillText(credit, portrait ? col.x + col.w / 2 : col.x, creditY(f, col), col.w);
   ctx.restore();
 }
 
@@ -460,6 +525,16 @@ function overlay(f: LookFrame): void {
       const col = layout(f).column;
       const mid = { x: col.x + col.w / 2, y: col.y + minSide(f) * 0.07 };
       withMoved(f, "title", mid, () => drawTitle(f, title));
+    }
+    const credit = amt(f, "credit");
+    if (credit > 0) {
+      if (creditAtSubtitle(f)) drawCreditAtSubtitle(f, credit);
+      else {
+        const col = layout(f).column;
+        const mid = { x: col.x + col.w / 2, y: creditY(f, col) };
+        // Drifts with the title so the two stay together unless the user moves one
+        withMoved(f, "credit", mid, () => drawCredit(f, credit), false, "title");
+      }
     }
     // The sound line and play bar go where the user drags them, without drifting like the scene's pieces
     const wave = amt(f, "wave");

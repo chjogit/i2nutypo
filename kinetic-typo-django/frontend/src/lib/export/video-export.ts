@@ -220,6 +220,7 @@ function drawAt(job: FrameJob, t: number, energy: number, layer: FrameLayer) {
     subtitles: project.subtitles,
     introGateSec: project.sync.introGateSec,
     particles: job.particles,
+    duration: project.duration,
     energy,
     animateParticles: true,
     images,

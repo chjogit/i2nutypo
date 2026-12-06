@@ -376,6 +376,18 @@ export interface DetailSettings {
 /** Always "custom" now: every user adjustment applies. "preset" is only read from old saves and turned into "custom". */
 export type StyleMode = "preset" | "custom";
 
+/** Where the song credit is drawn. */
+export type CreditPlacement = "fixed" | "subtitle";
+
+/** The album jacket's record coming out of the sleeve at the start and going back at the end. */
+export interface AlbumLpSettings {
+  on: boolean;
+  /** Seconds after the song starts that the record comes out, and before it ends that it is back in (0..10). */
+  lead: number;
+  /** Slide speed, 0.5..1.5 (1 = about 1.6 seconds). */
+  speed: number;
+}
+
 export interface StyleSettings {
   styleMode: StyleMode;
   lookPreset: LookPresetId;
@@ -395,6 +407,10 @@ export interface StyleSettings {
   /** Song title and credit line drawn by the album jacket theme; empty draws nothing. */
   coverTitle: string;
   coverCredit: string;
+  /** Where the credit line sits: "fixed" in the theme's own place (default), "subtitle" at the subtitle position. */
+  creditPlacement?: CreditPlacement;
+  /** Album jacket: the record slides out of the sleeve after the song starts and back in before it ends. */
+  albumLp?: AlbumLpSettings;
   detail: DetailSettings;
   /** Final color grade and filters over the whole frame; missing means none. */
   finish?: FinishSettings;

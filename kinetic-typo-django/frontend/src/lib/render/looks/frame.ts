@@ -42,6 +42,8 @@ export interface LookFrame {
   songEnd: number;
   /** Start of the first lyric line (Infinity without lines); missing in older callers. */
   songStart?: number;
+  /** Length of the song's audio in seconds; missing in older callers. */
+  songLength?: number;
   style: StyleSettings;
   subtitles: SubtitleSettings;
   energy: number;
@@ -176,11 +178,13 @@ export function withMoved(
   draw: () => void,
   /** Placed by the user only: the elements' drifting and hopping (elementMotion) leave it alone. */
   fixed = false,
+  /** Drifts and hops with this element instead of its own (pieces that belong together, like title and credit). */
+  driftWith = id,
 ): void {
   const st = getLookElement(f.style.lookElements, f.preset, id);
   const pose = fixed
     ? { dx: 0, dy: 0, rot: 0, reveal: 1, revealShape: 0 }
-    : elementPose(f.style.elementMotion, `${f.preset}.${id}`, f.timeSec, f.hop, f.W, f.H);
+    : elementPose(f.style.elementMotion, `${f.preset}.${driftWith}`, f.timeSec, f.hop, f.W, f.H);
   const dx = (st.x ?? 0) * f.W + pose.dx;
   const dy = (st.y ?? 0) * f.H + pose.dy;
   const rot = (((st.rot ?? 0) + pose.rot) * Math.PI) / 180;

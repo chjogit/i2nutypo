@@ -61,6 +61,8 @@ export interface FrameInput {
   props?: readonly PropLayer[];
   /** Filled with where this frame drew its lyrics (the preview's text box handles). */
   bounds?: TextBounds;
+  /** Length of the song's audio in seconds (for effects tied to the song's end). */
+  duration?: number;
 }
 
 const CAMERA_MAX_SCALE = 1.2;
@@ -325,6 +327,7 @@ function drawFrame(input: FrameInput): void {
         lineProgress: Math.min(1, Math.max(0, lineElapsed / lineDur)),
         songEnd: lines.reduce((end, l) => Math.max(end, l.endTime), 0),
         songStart: lines.reduce((start, l) => Math.min(start, l.startTime), Infinity),
+        songLength: input.duration,
         style,
         subtitles,
         energy,
