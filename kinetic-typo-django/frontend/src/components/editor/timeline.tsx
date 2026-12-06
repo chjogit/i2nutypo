@@ -344,17 +344,49 @@ export function Timeline() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // A line added from the timeline opens in the line editor with its words picked, ready to type over
+  const focusNewLineRef = useRef(false);
+  useEffect(() => {
+    if (!focusNewLineRef.current || sel === null) return;
+    focusNewLineRef.current = false;
+    const input = lyricInputRef.current;
+    input?.focus();
+    input?.select();
+  }, [sel]);
+
+  const addLineAt = (at: number) => {
+    const index = useProjectStore.getState().insertLine(at);
+    if (index < 0) return;
+    focusNewLineRef.current = true;
+    setGroup([]);
+    setSelected(index);
+    seek(useProjectStore.getState().lines[index]?.startTime ?? at);
+  };
+  const addLineItem = (at: number) => ({
+    label: `${formatLrcTime(at).slice(0, 5)}에 가사 줄 추가`,
+    onSelect: () => addLineAt(at),
+  });
+
+  // Right click on an empty part of the lyric track: add a line there
+  const trackMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    const at = timeAt(e.clientX);
+    openMenu(e, [addLineItem(at), { label: "여기부터 재생", onSelect: () => (seek(at), void play()) }]);
+  };
+
   // Right click on a lyric block: the usual next steps for that line, one click away
   const lineMenu = (e: ReactMouseEvent, i: number) => {
     const line = lines[i];
     if (!line) return;
     const project = useProjectStore.getState();
     const ui = usePropUiStore.getState();
+    const at = timeAt(e.clientX);
     openMenu(
       e,
       [
         { label: "이 줄부터 재생", onSelect: () => (seek(line.startTime), void play()) },
         { label: "이 줄 편집", hint: "Enter", onSelect: () => setSelected(i) },
+        addLineItem(at),
         ...(FEATURES_NOW.themeMix
           ? ([
               "sep",
@@ -704,6 +736,7 @@ export function Timeline() {
               onPointerMove={onTrackMove}
               onPointerUp={onTrackUp}
               onPointerCancel={onTrackUp}
+              onContextMenu={trackMenu}
               className={`relative flex-1 cursor-text select-none ${twoLanes ? "min-h-[150px]" : "min-h-[84px]"}`}
             >
               <BeatMarks pps={pps} />
@@ -728,7 +761,7 @@ export function Timeline() {
 
               {lines.length === 0 && (
                 <p className="pointer-events-none absolute left-2 top-8 text-xs text-zinc-400">
-                  가사를 입력하면 여기에 자막 구간이 생깁니다.
+                  가사를 입력하거나, 여기를 우클릭해 가사 줄을 추가하세요.
                 </p>
               )}
 

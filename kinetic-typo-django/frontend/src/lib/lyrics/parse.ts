@@ -378,7 +378,10 @@ export function serializeTimedLyrics(lines: readonly TimedLyric[], duration: num
   return sorted
     .map((line, i) => {
       const def = defaults[i];
-      const custom = line.overlap ? Math.abs(line.endTime - def) > 0.005 : line.endTime < def - 0.005;
+      // A non-finite end means "the default end"
+      const custom =
+        Number.isFinite(line.endTime) &&
+        (line.overlap ? Math.abs(line.endTime - def) > 0.005 : line.endTime < def - 0.005);
       const end = custom ? `~${formatLrcTime(line.endTime)}` : "";
       const options = formatLineOptions(line);
       return `[${formatLrcTime(line.startTime)}${end}${options}] ${blockText(line)}`;

@@ -47,7 +47,7 @@ import { sanitizeColorFilter } from "@/lib/render/looks/color-filter";
 import { freshSeed, mulberry32, textSeed } from "@/lib/random";
 import { SECTION_KINDS, type SectionKind } from "@/lib/structure/sections";
 import { composeLines, composeStyle, rerollMotion } from "@/lib/compose/auto-compose";
-import { linesToLrc } from "@/lib/sync/align";
+import { insertLineAt, mergeEditedLines } from "@/lib/lyrics/merge-edit";
 import {
   DEFAULT_ILLUSTRATION,
   getLookElement,
@@ -167,9 +167,9 @@ export const DEFAULT_SUBTITLES: SubtitleSettings = {
 interface ProjectActions {
   setLyricsText: (text: string) => void;
   /**
-   * Takes lyrics typed without times and folds the box. Lines keep their
-   * current times when the line count is unchanged; otherwise they are spread
-   * over the song. Text with [mm:ss] times is used as typed.
+   * Takes lyrics typed without times and folds the box. Unchanged lines keep
+   * their times and everything set on them; only new lines get times, fitted
+   * between their neighbours. Text with [mm:ss] times is used as typed.
    */
   commitLyricsInput: (text: string) => void;
   setLyricsCollapsed: (collapsed: boolean) => void;
@@ -177,6 +177,8 @@ interface ProjectActions {
   clearLyrics: () => void;
   /** Edits one line's text or times from the timeline. */
   updateLine: (index: number, patch: Partial<TimedLyric>) => void;
+  /** Adds a line at `at` seconds without touching the others; returns its index. */
+  insertLine: (at: number) => number;
   removeLine: (index: number) => void;
   /** Rolls themes, colors, elements, strengths and unlocked lines' motions from a seed. */
   autoCompose: (seed: number) => void;
@@ -451,18 +453,17 @@ export const useProjectStore = create<ProjectStore>()(
             };
           }
           const blocks = normalizeMultilineJapaneseBlocks(trimmed).map(splitLyricTriplet);
-          if (blocks.length === s.lines.length) {
-            const timed = s.lines.map((l, i) => ({
-              ...toTimed(l),
-              rawText: blocks[i].mainRaw,
-              pronText: blocks[i].pronText,
-              transText: blocks[i].transText,
-              overlap: blocks[i].overlap && i > 0,
-            }));
-            return { ...fromTimed(s, timed), lyricsCollapsed: true };
+          // First lyrics: spread over the song. Edited lyrics: unchanged lines keep
+          // their times and styles, and only the lines that are new get times
+          if (s.lines.length === 0) {
+            const lyricsText = autoDistributeLyrics(trimmed, s.duration, s.sync.introGateSec);
+            return { lyricsText, lines: reparse({ ...s, lyricsText }), lyricsCollapsed: true };
           }
-          const lyricsText = autoDistributeLyrics(trimmed, s.duration, s.sync.introGateSec);
-          return { lyricsText, lines: reparse({ ...s, lyricsText }), lyricsCollapsed: true };
+          const timed = mergeEditedLines(s.lines.map(toTimed), blocks, {
+            duration: s.duration,
+            introGateSec: s.sync.introGateSec,
+          });
+          return { ...fromTimed(s, timed), lyricsCollapsed: true };
         }),
 
       setLyricsCollapsed: (lyricsCollapsed) => set({ lyricsCollapsed }),
@@ -554,6 +555,16 @@ export const useProjectStore = create<ProjectStore>()(
           return { style: { ...s.style, themeClips: sortClips([...kept, clip]) } };
         });
         return added;
+      },
+
+      insertLine: (at) => {
+        let index = -1;
+        set((s) => {
+          const res = insertLineAt(s.lines.map(toTimed), at, s.duration);
+          index = res.index;
+          return { ...fromTimed(s, res.lines), lyricsCollapsed: true };
+        });
+        return index;
       },
 
       removeLine: (index) =>
@@ -787,10 +798,11 @@ export const useProjectStore = create<ProjectStore>()(
       applyLineTimes: (startTimes) =>
         set((s) => {
           if (startTimes.length !== s.lines.length || s.lines.length === 0) return {};
-          const lyricsText = linesToLrc(s.lines, startTimes);
-          // A first line found inside the intro would otherwise be pushed back to the gate
-          const sync = { ...s.sync, introGateSec: Math.min(s.sync.introGateSec, Math.min(...startTimes)) };
-          return { lyricsText, sync, lines: reparse({ ...s, lyricsText, sync }) };
+          // Only the times change: each line keeps its position, style, motion and
+          // word timing. Ends go back to "until the next line" (NaN) since starts moved.
+          const timed = s.lines.map((l, i) => ({ ...toTimed(l), startTime: startTimes[i], endTime: NaN }));
+          // fromTimed lowers the intro gate when a first line is found inside the intro
+          return fromTimed(s, timed);
         }),
 
       setSubtitles: (patch) => set((s) => ({ subtitles: { ...s.subtitles, ...patch } })),
