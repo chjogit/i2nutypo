@@ -20,7 +20,7 @@ describe("undo and redo", () => {
   it("takes back a lyrics edit with its times and does it again", () => {
     const before = lyrics();
     const linesBefore = useProjectStore.getState().lines.map((l) => [l.startTime, l.rawText]);
-    // Lyrics typed again with another line count are spread over the song: the old times go
+    // Lyrics typed again with one more line: the new line gets a time, the old lines keep theirs
     useProjectStore.getState().commitLyricsInput("하나\n둘\n셋\n넷");
     vi.advanceTimersByTime(SETTLE_MS + 10);
     expect(lyrics()).not.toBe(before);
@@ -33,6 +33,19 @@ describe("undo and redo", () => {
 
     expect(redo()).toBe(true);
     expect(useProjectStore.getState().lines).toHaveLength(4);
+  });
+
+  it("takes back a line added from the timeline", () => {
+    const before = lyrics();
+    const [, second, third] = useProjectStore.getState().lines;
+    const at = Math.round(((second.startTime + third.startTime) / 2) * 100) / 100;
+    expect(useProjectStore.getState().insertLine(at)).toBe(2);
+    vi.advanceTimersByTime(SETTLE_MS + 10);
+    expect(useProjectStore.getState().lines).toHaveLength(4);
+    expect(undo()).toBe(true);
+    expect(lyrics()).toBe(before);
+    expect(redo()).toBe(true);
+    expect(useProjectStore.getState().lines[2].startTime).toBe(at);
   });
 
   it("undoes a change that is still settling right away", () => {
