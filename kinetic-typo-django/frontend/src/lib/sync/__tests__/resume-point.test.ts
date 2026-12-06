@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeWindow, EMPTY_STEP_SEC, resumePoint, type AudioWindow } from "../windows";
+import { decodeWindow, EMPTY_STEP_SEC, loopStart, resumePoint, type AudioWindow } from "../windows";
 
 const w: AudioWindow = { start: 10, end: 40, keepFrom: 10, keepTo: 39.5 };
 const said = (start: number, end: number) => ({ text: "말", start, end });
@@ -37,7 +37,10 @@ describe("resumePoint", () => {
 describe("decodeWindow", () => {
   it("hears the lines after an early stop, once each", async () => {
     // Sung words every 2 s from 11 to 37; the recognizer stops after 2 words per pass
-    const words = Array.from({ length: 14 }, (_, k) => said(11 + 2 * k, 12.5 + 2 * k));
+    const words = Array.from({ length: 14 }, (_, k) => ({
+      ...said(11 + 2 * k, 12.5 + 2 * k),
+      text: `말${k}`,
+    }));
     const calls: number[] = [];
     const heard = await decodeWindow(w, async (from) => {
       calls.push(from);
@@ -67,5 +70,51 @@ describe("decodeWindow", () => {
       return [said(11, 20), said(20, 38)];
     });
     expect(n).toBe(1);
+  });
+});
+
+const word = (text: string, start: number) => ({ text, start, end: start + 0.4 });
+const words = (texts: string[], at: number) => texts.map((t, k) => word(t, at + 0.5 * k));
+
+describe("loopStart", () => {
+  it("finds a lyric phrase written over and over", () => {
+    const phrase = ["너와", "나,"];
+    const chunks = [
+      ...words(["아득한,", "꿈에", "닿을"], 10),
+      ...words([...phrase, ...phrase, ...phrase, ...phrase], 12),
+    ];
+    // The loop starts at the second copy of the phrase
+    expect(loopStart(chunks)).toBe(5);
+  });
+
+  it("leaves a phrase sung twice alone", () => {
+    expect(loopStart(words(["너와", "나,", "너와", "나", "괜히"], 10))).toBe(-1);
+    expect(loopStart(words(["노래가,", "노래가"], 10))).toBe(-1);
+  });
+
+  it("catches one word repeated", () => {
+    expect(loopStart(words(["oh", "oh", "oh", "oh", "oh"], 10))).toBe(1);
+  });
+});
+
+describe("decodeWindow with a loop", () => {
+  it("cuts the loop and decodes the rest without the lyric bias", async () => {
+    const plain: boolean[] = [];
+    const heard = await decodeWindow(w, async (from, _to, p) => {
+      plain.push(p);
+      if (!p) return [...words(["살랑이는", "바람이"], 11), ...words(Array(12).fill("와"), 12)];
+      return words(["파랗게", "물든", "저", "하늘"], Math.max(from, 16)).concat(said(20, 38));
+    });
+    expect(plain).toEqual([false, true]);
+    expect(heard.map((c) => c.text)).toEqual([
+      "살랑이는",
+      "바람이",
+      "와",
+      "파랗게",
+      "물든",
+      "저",
+      "하늘",
+      "말",
+    ]);
   });
 });

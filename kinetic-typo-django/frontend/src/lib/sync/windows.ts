@@ -75,11 +75,41 @@ export function resumePoint(heard: readonly TranscriptChunk[], from: number, w: 
   return next;
 }
 
+/** Repeats in a row that mark a decoding loop: one word, or a run of 2 to 8 words. */
+const LOOP_WORD_REPEATS = 4;
+const LOOP_RUN_REPEATS = 3;
+const LOOP_MAX_RUN = 8;
+
+const loopKey = (c: TranscriptChunk) => c.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Where a decoding loop starts: the index of the first repeat of a word or a
+ * run of words that comes back LOOP_*_REPEATS times in a row, or -1. With the
+ * lyric bias pushing whole lyric phrases, Whisper can fall into writing one
+ * phrase over and over to the end of the window; the copies are dropped later
+ * (cleanTranscript), and everything sung after the loop started was lost.
+ */
+export function loopStart(chunks: readonly TranscriptChunk[]): number {
+  const keys = chunks.map(loopKey);
+  for (let i = 0; i < keys.length; i++) {
+    for (let len = 1; len <= LOOP_MAX_RUN; len++) {
+      const need = len === 1 ? LOOP_WORD_REPEATS : LOOP_RUN_REPEATS;
+      if (i + need * len > keys.length) break;
+      const run = keys.slice(i, i + len).join(" ");
+      if (!run) continue;
+      let reps = 1;
+      while (reps < need && keys.slice(i + reps * len, i + (reps + 1) * len).join(" ") === run) reps++;
+      if (reps >= need) return i + len;
+    }
+  }
+  return -1;
+}
+
 /**
  * Decodes one window, resuming where the text stopped (see resumePoint).
  * `decode(from, to, plain)` returns text in song time (`plain`: without the
- * lyric bias, tried after a pass that wrote nothing); a word heard again at a
- * seam is kept once.
+ * lyric bias, tried after a pass that wrote nothing or fell into a loop, see
+ * loopStart); a word heard again at a seam is kept once.
  */
 export async function decodeWindow(
   w: AudioWindow,
@@ -90,9 +120,12 @@ export async function decodeWindow(
   let heardUntil = -Infinity;
   let plain = false;
   for (let pass = 0; pass < MAX_WINDOW_PASSES && from < w.end; pass++) {
-    const got = await decode(from, w.end, plain);
-    // After a pass with no text, the next one decodes without the lyric bias
-    plain = got.length === 0;
+    const all = await decode(from, w.end, plain);
+    // A loop is cut where it starts and the rest decoded again
+    const loop = loopStart(all);
+    const got = loop >= 0 ? all.slice(0, loop) : all;
+    // After a pass with no text or a loop, the next one decodes without the lyric bias
+    plain = got.length === 0 || loop >= 0;
     heard.push(...got.filter((c) => (c.start + c.end) / 2 >= heardUntil));
     for (const c of got) heardUntil = Math.max(heardUntil, c.end);
     const next = resumePoint(got, from, w);
