@@ -77,6 +77,12 @@ import {
   sanitizeTransitions,
 } from "@/lib/timeline-fx/defs";
 import { sanitizeBeats, snapToBeat } from "@/lib/beats/detect";
+import {
+  DEFAULT_ALBUM_LP,
+  sanitizeAlbumLp,
+  sanitizeCreditPlacement,
+  splitAlbumCredit,
+} from "@/lib/render/looks/album-lp";
 
 /** A saved 0..1 setting, or the fallback when missing or broken. */
 const sanitizeUnit = (v: unknown, fallback: number): number =>
@@ -103,6 +109,8 @@ export const DEFAULT_STYLE: StyleSettings = {
   lyricFont: "",
   coverTitle: "",
   coverCredit: "",
+  creditPlacement: "fixed",
+  albumLp: { ...DEFAULT_ALBUM_LP },
   ...getLookPreset("album_jacket").palette,
   bpm: 98,
   beatReact: 88,
@@ -317,10 +325,12 @@ function restoreProject(persisted: unknown, current: ProjectStore): ProjectStore
       lookElements:
         p.style?.lookPreset === "classic"
           ? classicToAlbumElements(p.style, p.fx, sanitizeLookElements(p.style.lookElements))
-          : sanitizeLookElements(p.style?.lookElements),
+          : splitAlbumCredit(sanitizeLookElements(p.style?.lookElements)),
       lyricFont: findLyricFont(String(p.style?.lyricFont ?? "")) ? String(p.style?.lyricFont) : "",
       coverTitle: typeof p.style?.coverTitle === "string" ? p.style.coverTitle : "",
       coverCredit: typeof p.style?.coverCredit === "string" ? p.style.coverCredit : "",
+      creditPlacement: sanitizeCreditPlacement(p.style?.creditPlacement),
+      albumLp: sanitizeAlbumLp(p.style?.albumLp),
       detail: sanitizeDetail(p.style?.detail),
       styleMode: "custom",
       lookPreset: isLookPresetId(p.style?.lookPreset) ? p.style.lookPreset : current.style.lookPreset,

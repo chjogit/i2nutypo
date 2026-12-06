@@ -141,6 +141,7 @@ export function Preview() {
         subtitles: project.subtitles,
         introGateSec: project.sync.introGateSec,
         particles,
+        duration: project.duration,
         energy: (playback.isPlaying ? readBassEnergy(el, project.style.beatReact) : null) ?? pulse,
         animateParticles: true,
         images,

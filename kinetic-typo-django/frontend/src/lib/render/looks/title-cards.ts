@@ -1,4 +1,5 @@
 import { easeOutBack, easeOutExpo } from "../easing";
+import { creditAtSubtitle, drawCreditAtSubtitle } from "./credit";
 import { amt, minSide, type LookFrame } from "./frame";
 import { hash01, hashSigned, withAlpha } from "./noise";
 import type { ThemedPresetId } from "./presets";
@@ -104,8 +105,12 @@ export function drawTitleCard(f: LookFrame, kind: CardKind): void {
   if (!card || card.alpha <= 0) return;
   const { ctx, W, H, style } = f;
   const s = minSide(f);
-  const main = card.title || card.credit;
-  const sub = card.title ? card.credit : "";
+  // With the credit at the subtitle position, the card carries the title alone
+  const below = creditAtSubtitle(f);
+  if (below) drawCreditAtSubtitle(f, card.alpha * Math.min(1, 0.4 + amount));
+  const main = card.title || (below ? "" : card.credit);
+  if (!main) return;
+  const sub = card.title && !below ? card.credit : "";
   const big = s * (card.ending ? 0.07 : 0.1) * (0.7 + amount * 0.3);
   const cx = W / 2;
   const cy = H * 0.46;
