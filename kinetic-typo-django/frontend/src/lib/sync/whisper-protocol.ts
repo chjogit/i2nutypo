@@ -15,6 +15,8 @@ export type WhisperRequest = {
   lyrics?: string[];
   /** audio holds separated vocals only: windows follow the singing and skip silence. */
   vocalsOnly?: boolean;
+  /** With vocalsOnly: the original mix (16 kHz mono), heard again where the vocals give no words. */
+  mixAudio?: Float32Array;
 };
 
 export type WhisperResponse =
