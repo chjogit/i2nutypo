@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PropMaskFold } from "./prop-mask-fold";
-import type { CueEffect, PropAsset, PropClip } from "@/types/project";
+import type { CueEffect, MadeLayer, PropAsset, PropClip } from "@/types/project";
+import { defaultShape, defaultText, madeLayerImage, madeLayerName } from "@/lib/props/made-layer";
+import { MadeLayerFold, MadeThumb } from "./made-layer-fold";
 import { newId } from "@/lib/props/clips";
 import { ENTER_EFFECTS, EXIT_EFFECTS, MAX_CUE_FADE, MIN_CUE_FADE } from "@/lib/render/looks/cues";
 import { forgetImage } from "@/lib/render/looks/image-cache";
@@ -67,9 +69,11 @@ const CLIP_SLIDERS: Array<{
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-/** "일러스트 N", numbered in upload order. */
-export const illustrationName = (props: readonly PropAsset[], id: string): string =>
-  `일러스트 ${props.findIndex((p) => p.id === id) + 1}`;
+/** "일러스트 N", numbered in upload order; a text or shape layer is named by what it shows. */
+export const illustrationName = (props: readonly PropAsset[], id: string): string => {
+  const p = props.find((x) => x.id === id);
+  return p?.made ? madeLayerName(p.made) : `일러스트 ${props.findIndex((x) => x.id === id) + 1}`;
+};
 
 /** How the picked clip comes on or goes away: effect and its length. */
 function EffectRow({
@@ -223,6 +227,7 @@ export function PropsPanel() {
   const addPropClip = useProjectStore((s) => s.addPropClip);
   const updatePropClip = useProjectStore((s) => s.updatePropClip);
   const removePropClip = useProjectStore((s) => s.removePropClip);
+  const updateMadeLayer = useProjectStore((s) => s.updateMadeLayer);
   const selected = usePropUiStore((s) => s.selected);
   const select = usePropUiStore((s) => s.select);
   const [open, setOpen] = useState(true);
@@ -290,11 +295,37 @@ export function PropsPanel() {
     }
   };
 
+  /** Puts a new text or shape layer on the timeline at the playhead and opens it. */
+  const addMade = (made: MadeLayer) => {
+    const img = madeLayerImage(made);
+    if (!img) return;
+    const id = newId("made");
+    addProp(
+      { id, fileName: madeLayerName(made), objectUrl: "", width: img.width, height: img.height, made },
+      now(),
+    );
+    const clip = useProjectStore.getState().props.find((p) => p.id === id)?.clips[0];
+    if (!clip) return;
+    // Text sits up top as a title; a shape in the middle, both over the lyrics' backdrop
+    updatePropClip(
+      id,
+      clip.id,
+      made.kind === "text" ? { x: 0.5, y: 0.2, scale: 0.12 } : { x: 0.5, y: 0.5, scale: 0.25 },
+    );
+    select({ propId: id, clipId: clip.id });
+  };
+
+  const changeMade = (id: string, made: MadeLayer) => {
+    const img = madeLayerImage(made);
+    if (img) updateMadeLayer(id, made, img.width, img.height);
+  };
+
   const remove = (id: string) => {
     const p = props.find((x) => x.id === id);
     if (!p) return;
     if (selected?.propId === id) select(null);
     removeProp(id);
+    if (p.made) return;
     forgetImage(p.objectUrl);
     URL.revokeObjectURL(p.objectUrl);
     urlsRef.current.delete(p.objectUrl);
@@ -308,29 +339,49 @@ export function PropsPanel() {
     <section className="space-y-3 px-4 py-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-bold text-zinc-200">일러스트</h2>
-        <label className="cursor-pointer rounded-md border border-zinc-700 px-2 py-0.5 text-xs text-zinc-200 hover:border-tide-500">
-          + 올리기
-          <input
-            type="file"
-            accept="image/*,video/*"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              if (e.target.files?.length) handleFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        <span className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => addMade(defaultText())}
+            title="재생 위치에 가사와 따로 움직이는 글자 레이어를 만듭니다"
+            className="rounded-md border border-zinc-700 px-2 py-0.5 text-xs text-zinc-200 hover:border-tide-500"
+          >
+            + 글자
+          </button>
+          <button
+            type="button"
+            onClick={() => addMade(defaultShape())}
+            title="재생 위치에 도형 레이어를 만듭니다"
+            className="rounded-md border border-zinc-700 px-2 py-0.5 text-xs text-zinc-200 hover:border-tide-500"
+          >
+            + 도형
+          </button>
+          <label className="cursor-pointer rounded-md border border-zinc-700 px-2 py-0.5 text-xs text-zinc-200 hover:border-tide-500">
+            + 올리기
+            <input
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                if (e.target.files?.length) handleFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </span>
       </div>
       <p className="flex items-center gap-1.5 text-xs text-zinc-400">
-        그림·영상을 올리면 일러스트 레이어로
+        그림·영상을 올리거나 글자·도형을 만들면 레이어로
         <Tip>
           캐릭터, 소품, 스티커 같은 그림(PNG 권장)을 올리면 일러스트 1, 2, 3… 으로 쌓이고, 그림마다 아래
           타임라인에 줄이 하나씩 생깁니다. 새 그림은 재생 위치에서 4초 구간으로 시작합니다. 구간마다 나타나는
           효과와 사라지는 효과, 흔들림, 비트 움직임, 빨간 칸을 따로 정할 수 있습니다. 구간을 고르고 Delete
           키를 누르면 그 구간이 지워집니다. 영상(MP4·WebM·MOV)도 올릴 수 있고, 구간이 시작될 때 처음부터
           재생되며 구간보다 짧으면 반복됩니다. 영상은 소리 없이 들어갑니다. 배경 전체를 영상으로 깔려면 효과
-          패널의 "배경 영상"을 쓰세요.
+          패널의 "배경 영상"을 쓰세요. "+ 글자"는 가사와 따로 움직이는 제목이나 문구를, "+ 도형"은
+          네모·원·세모·별·막대를 만들며, 일러스트처럼 자리와 효과를 정할 수 있습니다. 글자·도형은 새로고침하면
+          사라집니다.
         </Tip>
       </p>
       <RightsNote what="그림·영상" />
@@ -379,7 +430,9 @@ export function PropsPanel() {
                   {props.map((p) => (
                     <tr key={p.id} className="border-t border-zinc-800/70">
                       <td className="px-1.5 py-1">
-                        {p.video ? (
+                        {p.made ? (
+                          <MadeThumb made={p.made} />
+                        ) : p.video ? (
                           <video
                             src={p.objectUrl}
                             muted
@@ -401,13 +454,14 @@ export function PropsPanel() {
                           type="button"
                           disabled={!p.onTimeline || p.clips.length === 0}
                           onClick={() => select({ propId: p.id, clipId: p.clips[0].id })}
-                          title={p.fileName}
+                          title={illustrationName(props, p.id)}
                           className="block w-full truncate text-left text-zinc-200 enabled:hover:underline"
                         >
                           {illustrationName(props, p.id)}
                         </button>
                         <span className="block truncate text-[11px] text-zinc-400">
-                          {p.onTimeline ? `구간 ${p.clips.length}개` : "타임라인에서 뺌"} · {p.fileName}
+                          {p.onTimeline ? `구간 ${p.clips.length}개` : "타임라인에서 뺌"}
+                          {!p.made && ` · ${p.fileName}`}
                         </span>
                       </td>
                       <td className="px-1 py-1">
@@ -417,7 +471,7 @@ export function PropsPanel() {
                             if (p.onTimeline && selected?.propId === p.id) select(null);
                             setPropOnTimeline(p.id, !p.onTimeline, now());
                           }}
-                          aria-label={`${p.fileName} ${p.onTimeline ? "타임라인에서 빼기" : "타임라인에 추가"}`}
+                          aria-label={`${illustrationName(props, p.id)} ${p.onTimeline ? "타임라인에서 빼기" : "타임라인에 추가"}`}
                           className={`w-full rounded border px-1 py-0.5 ${
                             p.onTimeline
                               ? "border-zinc-700 text-zinc-300 hover:border-tide-500"
@@ -431,7 +485,7 @@ export function PropsPanel() {
                         <button
                           type="button"
                           onClick={() => remove(p.id)}
-                          aria-label={`${p.fileName} 프로젝트에서 제거`}
+                          aria-label={`${illustrationName(props, p.id)} 프로젝트에서 제거`}
                           title="프로젝트에서 제거"
                           className="w-full rounded border border-zinc-800 px-1 py-0.5 text-red-300 hover:border-red-400"
                         >
@@ -477,6 +531,13 @@ export function PropsPanel() {
               </button>
             </span>
           </div>
+          {selProp.made && (
+            <MadeLayerFold
+              key={selProp.id}
+              made={selProp.made}
+              onChange={(made) => changeMade(selProp.id, made)}
+            />
+          )}
           <Fold title="시간" className="space-y-1.5 border-t border-zinc-800/70 pt-2">
             <TimeField
               label="시작"

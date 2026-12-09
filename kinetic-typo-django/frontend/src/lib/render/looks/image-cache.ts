@@ -1,6 +1,7 @@
 import type { IllustrationAssets, PropAsset } from "@/types/project";
 import type { IllustrationImages, LoadedImage } from "./illustration";
 import type { PropLayer } from "./props";
+import { madeLayerImage } from "@/lib/props/made-layer";
 
 /**
  * Decoded <img> elements keyed by object URL. A URL starts loading on first
@@ -50,8 +51,12 @@ export function resolvePropLayers(
   const out: PropLayer[] = [];
   for (const p of props) {
     if (!p.onTimeline || p.clips.length === 0) continue;
-    // A video illustration draws its current frame; without one this frame it is skipped
-    const img = p.video ? (videoFrames?.get(p.id) ?? null) : getImage(p.objectUrl);
+    // A made layer draws its own picture; a video illustration draws its current frame; without one this frame it is skipped
+    const img = p.made
+      ? madeLayerImage(p.made)
+      : p.video
+        ? (videoFrames?.get(p.id) ?? null)
+        : getImage(p.objectUrl);
     if (img) out.push({ img, clips: p.clips });
   }
   return out;
