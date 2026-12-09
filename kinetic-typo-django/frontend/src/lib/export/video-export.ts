@@ -15,6 +15,7 @@ import {
   type AudioCodec,
   type VideoCodec,
 } from "mediabunny";
+import { createGifWriter, gifDelayMs, gifSize, type GifFps, type GifSize } from "./gif";
 import { filterBackground } from "@/lib/render/bg-filter";
 import type { Project } from "@/types/project";
 import { ensureKineticFonts } from "@/lib/render/kinetic/fonts";
@@ -48,13 +49,16 @@ export type EncodeLevel = "standard" | "high" | "best";
  * frames in a ZIP. "layers": front and back layers as two PNG folders in a ZIP.
  * "mov": the front layer as a MOV in ProRes 4444 XQ with alpha.
  */
-export type ExportKind = "video" | "green" | "black" | "png" | "layers" | "mov";
+export type ExportKind = "video" | "green" | "black" | "png" | "layers" | "mov" | "gif";
 
 export interface VideoExportOptions {
   kind: ExportKind;
   /** Short side of the video in pixels. */
   quality: VideoQuality;
-  fps: VideoFps;
+  /** Frames a second; a GIF uses its own lower rates (GIF_FPS). */
+  fps: VideoFps | GifFps;
+  /** Short side of a GIF in px (gif kind only; `quality` is for video). */
+  gifSize?: GifSize;
   level: EncodeLevel;
   /** Part of the song to export, in seconds; the whole song when missing. */
   range?: { start: number; end: number };
@@ -85,7 +89,7 @@ export interface VideoExportOptions {
 export interface VideoExportResult {
   /** The file, or null when it was written straight into `saveTo`. */
   blob: Blob | null;
-  extension: "mp4" | "webm" | "zip" | "mov";
+  extension: "mp4" | "webm" | "zip" | "mov" | "gif";
   width: number;
   height: number;
   frames: number;
@@ -252,7 +256,10 @@ export async function exportVideo(
     o.aspect && o.aspect !== sourceProject.style.aspectRatio
       ? { ...sourceProject, style: { ...sourceProject.style, aspectRatio: o.aspect } }
       : sourceProject;
-  const { width, height, scale, base } = outputSize(project.style.aspectRatio, o.quality);
+  const { width, height, scale, base } =
+    o.kind === "gif"
+      ? gifSize(project.style.aspectRatio, o.gifSize ?? 480)
+      : outputSize(project.style.aspectRatio, o.quality);
   const song = await decodeSong(project);
   const songEnd = song?.duration ?? project.duration;
   const from = Math.max(0, Math.min(o.range?.start ?? 0, songEnd));
@@ -282,7 +289,11 @@ export async function exportVideo(
   canvas.width = width;
   canvas.height = height;
   const sequence: SequenceFormat = o.kind === "png" || o.kind === "layers" ? (o.sequence ?? "png") : "png";
-  const ctx = canvas.getContext("2d", { alpha: o.kind !== "video", willReadFrequently: sequence !== "png" });
+  const opaque = o.kind === "video" || o.kind === "gif";
+  const ctx = canvas.getContext("2d", {
+    alpha: !opaque,
+    willReadFrequently: sequence !== "png" || o.kind === "gif",
+  });
   if (!ctx) throw new Error("캔버스를 만들지 못했습니다.");
   const keyed = o.kind === "green" || o.kind === "black";
   const out = keyed ? document.createElement("canvas") : canvas;
@@ -348,6 +359,22 @@ export async function exportVideo(
   };
 
   try {
+    if (o.kind === "gif") {
+      const gif = createGifWriter(width, height);
+      for (let i = 0; i < frames; i++) {
+        await tick(i);
+        const f = firstFrame + i;
+        const t = f / o.fps;
+        const energy = energyAt(f, t);
+        await nextBg();
+        drawAt(job, t, energy, "full");
+        gif.add(ctx.getImageData(0, 0, width, height).data, gifDelayMs(i, o.fps));
+      }
+      o.onStage?.("GIF 파일 마무리 중");
+      const blob = gif.finish();
+      o.onProgress(1);
+      return { blob, extension: "gif", width, height, frames };
+    }
     if (o.kind === "mov") {
       o.onStage?.("ProRes 인코더 준비 중");
       prores = await openProResWriter({
