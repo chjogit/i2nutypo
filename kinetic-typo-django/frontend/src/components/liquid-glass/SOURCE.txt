@@ -1,0 +1,1 @@
+Copied verbatim from github.com/bilalgursen/liquid-glass@6dedc5d (MIT). Do not edit: customise through props and class names only.

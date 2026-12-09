@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { FEATURES_NOW } from "@/lib/mode/mode";
 import {
   buildSubtitleFile,
@@ -591,18 +592,20 @@ export function ExportPanel() {
             </p>
           </div>
         ) : (
-          <button
-            type="button"
+          <GlassButton
+            material="tinted"
+            size="md"
+            pull={false}
             disabled={lineCount === 0}
             onClick={() => void startVideo()}
-            className="w-full rounded-md bg-tide-600 px-3 py-2 text-sm font-medium text-zinc-950 hover:bg-tide-500 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
+            className={`w-full !rounded-xl text-sm font-medium ${lineCount === 0 ? "bg-zinc-800 text-zinc-500" : "bg-tide-600 text-zinc-950"}`}
           >
             {lineCount === 0
               ? "가사를 넣으면 영상을 만들 수 있어요"
               : isVideoKind(kind)
                 ? `MP4 ${KINDS.find((k) => k.value === kind)?.label} 만들기`
                 : `${KINDS.find((k) => k.value === kind)?.label} ZIP 만들기`}
-          </button>
+          </GlassButton>
         )}
         {isVideoKind(kind) && !hasAudio && lineCount > 0 && (
           <p className="text-xs text-zinc-400">음원이 없으면 소리 없는 영상이 만들어집니다.</p>

@@ -35,14 +35,44 @@
     "license": "Apache-2.0 OR MIT"
   },
   {
+    "name": "@ui-sdk/core",
+    "version": "0.1.0-beta.13",
+    "license": "Apache-2.0"
+  },
+  {
+    "name": "@ui-sdk/react",
+    "version": "0.1.0-beta.13",
+    "license": "Apache-2.0"
+  },
+  {
     "name": "fourier-transform",
     "version": "2.5.1",
+    "license": "MIT"
+  },
+  {
+    "name": "framer-motion",
+    "version": "15.0.2",
     "license": "MIT"
   },
   {
     "name": "mediabunny",
     "version": "1.61.3",
     "license": "MPL-2.0"
+  },
+  {
+    "name": "motion",
+    "version": "15.0.2",
+    "license": "MIT"
+  },
+  {
+    "name": "motion-dom",
+    "version": "15.0.2",
+    "license": "MIT"
+  },
+  {
+    "name": "motion-utils",
+    "version": "15.0.0",
+    "license": "MIT"
   },
   {
     "name": "onnxruntime-common",

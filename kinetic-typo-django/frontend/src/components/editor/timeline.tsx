@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import type { LineStyle, LyricLine } from "@/types/project";
 import {
   MAX_BOX_HEIGHT,
@@ -663,13 +664,15 @@ export function Timeline() {
         <span className="h-1 w-12 rounded-full bg-zinc-700 group-hover:bg-tide-400 group-focus:bg-tide-400" />
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap px-4 pt-1 text-xs">
-        <button
-          type="button"
+        <GlassButton
+          material="tinted"
+          size="sm"
+          pull={false}
           onClick={togglePlay}
-          className="w-16 shrink-0 rounded-md bg-tide-500 px-3 py-1.5 text-sm font-semibold text-zinc-950 hover:bg-tide-400 active:bg-tide-600"
+          className="w-16 shrink-0 !rounded-xl bg-tide-500 text-sm font-semibold text-zinc-950"
         >
           {isPlaying ? "정지" : "재생"}
-        </button>
+        </GlassButton>
         <span ref={clockRef} className="w-40 whitespace-nowrap font-mono text-[13px] text-zinc-200" />
         <Tip label="타임라인 조작법">
           빈 곳 클릭: 이동 · 구간 끌기: 옮기기 · 양 끝 끌기: 시작/끝 조정 · 오른쪽 클릭: 바로 할 일 메뉴 ·
