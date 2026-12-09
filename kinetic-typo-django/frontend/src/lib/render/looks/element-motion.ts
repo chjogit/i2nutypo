@@ -5,7 +5,11 @@ import { hash01, hashSigned } from "./noise";
 
 // Movement the themes' elements make on their own, so a theme does not show
 // the same picture in the same place for the whole song: they float, slide to
-// a new place when the line changes, and are drawn on again as they arrive.
+// a new place when the line changes, and ("draw") are drawn on again each line.
+//
+// Nothing here may make an element vanish from one frame to the next: a
+// drawn-on element is first wiped off before the line ends, so the picture
+// never blinks at a line change.
 
 /** Which lyric line the song is on (counting the gaps after a line as part of it). */
 export interface HopClock {
@@ -13,6 +17,10 @@ export interface HopClock {
   index: number;
   /** Seconds since that line started. */
   elapsed: number;
+  /** Seconds until the next ordinary line starts (Infinity when none is left). */
+  untilNext: number;
+  /** Seconds from the previous line's start to this one's (Infinity when there is none). */
+  prevSpan: number;
 }
 
 export interface ElementPose {
@@ -32,6 +40,8 @@ const ease = (x: number) => {
 
 const HOP_SEC = 0.9;
 const DRAW_SEC = 0.7;
+/** Seconds an element takes to be wiped off before the next line draws it on again. */
+const UNDRAW_SEC = 0.3;
 
 /** Where element `id` sits now relative to its own place, and how much of it shows. */
 export function elementPose(
@@ -48,7 +58,8 @@ export function elementPose(
   const k = textSeed(id) % 1000;
   const drifts = motion.mode === "drift" || motion.mode === "organic";
   const hops = motion.mode === "hop" || motion.mode === "organic";
-  const draws = motion.mode === "draw" || motion.mode === "organic";
+  // Only "draw" draws on again; mixed in with the others it made elements blink out at random lines
+  const draws = motion.mode === "draw";
   const pose = { ...still };
   if (drifts) {
     pose.dx += (Math.sin(timeSec * 0.23 + k) * 0.03 + Math.sin(timeSec * 0.61 + k * 2) * 0.01) * a * W;
@@ -60,19 +71,30 @@ export function elementPose(
       i < 0
         ? { x: 0, y: 0, r: 0 }
         : { x: hashSigned(i, k) * 0.2, y: hashSigned(i, k + 1) * 0.14, r: hashSigned(i, k + 2) * 12 };
-    const from = at(hop.index - 1);
+    // Starts from where the last slide had got to, so a line shorter than a slide does not jump
+    const before = at(hop.index - 2);
+    const last = at(hop.index - 1);
+    const got = ease(hop.prevSpan / HOP_SEC);
+    const from = {
+      x: before.x + (last.x - before.x) * got,
+      y: before.y + (last.y - before.y) * got,
+      r: before.r + (last.r - before.r) * got,
+    };
     const to = at(hop.index);
     const e = ease(hop.elapsed / HOP_SEC);
     pose.dx += (from.x + (to.x - from.x) * e) * a * W;
     pose.dy += (from.y + (to.y - from.y) * e) * a * H;
     pose.rot += (from.r + (to.r - from.r) * e) * a;
   }
-  // Mixed with the other motions, an element is drawn on again only now and then
-  const drawsNow =
-    draws && (motion.mode === "draw" || (hop !== undefined && hash01(hop.index, k + 9) < 0.35));
-  if (drawsNow && hop && hop.index >= 0) {
-    pose.reveal = ease(hop.elapsed / DRAW_SEC);
-    pose.revealShape = Math.floor(hash01(hop.index, k + 5) * 3);
+  if (draws && hop) {
+    // Drawn on after the line starts and wiped off before the next one, so it fades through nothing
+    // instead of disappearing at once
+    const on = hop.index >= 0 ? ease(hop.elapsed / DRAW_SEC) : 1;
+    const off = Number.isFinite(hop.untilNext) ? ease(hop.untilNext / UNDRAW_SEC) : 1;
+    pose.reveal = Math.min(on, off);
+    // Shape of the wipe that is running: the coming line's while wiping off
+    const shapeOf = on <= off && hop.index >= 0 ? hop.index : hop.index + 1;
+    pose.revealShape = Math.floor(hash01(shapeOf, k + 5) * 3);
   }
   return pose;
 }
@@ -86,12 +108,13 @@ export function clipDrawOn(
   pose: ElementPose,
 ) {
   if (pose.reveal >= 1) return;
-  const span = Math.hypot(W, H);
+  // The wipe crosses a band about the element's own size, not the whole frame, so it takes its
+  // full time over the element instead of passing it in a frame or two
+  const r = Math.min(W, H) * 0.5;
   ctx.beginPath();
-  if (pose.revealShape === 0)
-    ctx.arc(pivot.x, pivot.y, Math.max(0.5, pose.reveal * span * 0.6), 0, Math.PI * 2);
-  else if (pose.revealShape === 1) ctx.rect(pivot.x - span, pivot.y - span, span * 2 * pose.reveal, span * 2);
-  else ctx.rect(pivot.x - span, pivot.y - span, span * 2, span * 2 * pose.reveal);
+  if (pose.revealShape === 0) ctx.arc(pivot.x, pivot.y, Math.max(0.5, pose.reveal * r * 1.2), 0, Math.PI * 2);
+  else if (pose.revealShape === 1) ctx.rect(pivot.x - r, pivot.y - r * 4, r * 2 * pose.reveal, r * 8);
+  else ctx.rect(pivot.x - r * 4, pivot.y - r, r * 8, r * 2 * pose.reveal);
   ctx.clip();
 }
 
@@ -102,14 +125,22 @@ export function hopClock(
 ): HopClock {
   let index = -1;
   let start = 0;
+  let prevStart = -Infinity;
+  let next = Infinity;
   let n = 0;
   for (const l of lines) {
     if (l.overlap) continue;
     if (l.startTime <= timeSec) {
       index = n;
+      prevStart = n === 0 ? -Infinity : start;
       start = l.startTime;
-    }
+    } else next = Math.min(next, l.startTime);
     n++;
   }
-  return { index, elapsed: index < 0 ? 0 : timeSec - start };
+  return {
+    index,
+    elapsed: index < 0 ? 0 : timeSec - start,
+    untilNext: next - timeSec,
+    prevSpan: index < 0 ? Infinity : start - prevStart,
+  };
 }

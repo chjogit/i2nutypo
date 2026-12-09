@@ -185,8 +185,8 @@ export const ELEMENT_MOTIONS: ReadonlyArray<readonly [ElementMotionMode, string,
   ["still", "고정", "놓은 자리에 그대로"],
   ["drift", "떠다님", "천천히 둥실둥실 흘러다님"],
   ["hop", "자리 옮김", "줄이 바뀔 때마다 다른 자리로 미끄러져 이동"],
-  ["draw", "그려짐", "줄마다 선을 긋듯 새로 그려지며 나타남"],
-  ["organic", "모두 섞기", "떠다니며 자리를 옮기고, 옮길 때마다 새로 그려짐"],
+  ["draw", "그려짐", "줄 끝에 지워졌다가 다음 줄에 선을 긋듯 새로 그려짐"],
+  ["organic", "모두 섞기", "떠다니며 줄이 바뀔 때마다 자리를 옮김"],
 ];
 
 export const DEFAULT_ELEMENT_MOTION: ElementMotion = { mode: "organic", amount: 0.5 };
