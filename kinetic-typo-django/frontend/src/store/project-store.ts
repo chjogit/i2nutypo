@@ -27,6 +27,7 @@ import type {
   Project,
   PropAsset,
   PropClip,
+  MadeLayer,
   StyleSettings,
   SubtitleSettings,
   SyncSettings,
@@ -232,6 +233,8 @@ interface ProjectActions {
   /** Adds a clip at `at` when that time is free in the prop's lane; returns its id. */
   addPropClip: (id: string, at: number) => string | null;
   updatePropClip: (id: string, clipId: string, patch: Partial<PropClip>) => void;
+  /** Changes a text or shape layer's look, with the size of its new picture. */
+  updateMadeLayer: (id: string, made: MadeLayer, width: number, height: number) => void;
   removePropClip: (id: string, clipId: string) => void;
   /** Adds a theme clip at `at` with the whole video's current themes, when that time is free; returns its id. */
   addThemeClip: (at: number) => string | null;
@@ -706,6 +709,11 @@ export const useProjectStore = create<ProjectStore>()(
         }));
         return added;
       },
+
+      updateMadeLayer: (id, made, width, height) =>
+        set((s) => ({
+          props: s.props.map((p) => (p.id === id && p.made ? { ...p, made, width, height } : p)),
+        })),
 
       updatePropClip: (id, clipId, patch) =>
         set((s) => ({

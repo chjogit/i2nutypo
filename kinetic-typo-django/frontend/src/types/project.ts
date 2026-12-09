@@ -357,7 +357,41 @@ export interface PropAsset {
   clips: PropClip[];
   /** Set for a moving illustration: a video file that plays from each clip's start, looping. */
   video?: { duration: number };
+  /** Set for a layer made in the app (text or a shape) instead of an uploaded file; objectUrl is "". */
+  made?: MadeLayer;
 }
+
+/** Font families a text layer can use; all are bundled with the app. */
+export type MadeFont = "sans" | "display" | "mono";
+
+/** Shapes a shape layer can draw. */
+export type MadeShape = "rect" | "ellipse" | "triangle" | "star" | "bar";
+
+/**
+ * A layer drawn by the app rather than uploaded: free text apart from the
+ * lyrics (a title, a caption) or a plain shape. It is drawn once into a
+ * picture and then placed, timed and animated like any illustration.
+ */
+export type MadeLayer =
+  | {
+      kind: "text";
+      text: string;
+      font: MadeFont;
+      weight: 400 | 700 | 900;
+      color: string;
+      /** Outline width as a share of the type size, 0 for none. */
+      outline: number;
+      outlineColor: string;
+    }
+  | {
+      kind: "shape";
+      shape: MadeShape;
+      color: string;
+      /** 0 fills the shape; otherwise the outline width as a share of the shape's short side. */
+      stroke: number;
+      /** Corner rounding for rect and bar, 0..0.5 of the short side. */
+      radius: number;
+    };
 
 /** Fine controls that apply to every look (the "상세" tab). */
 export interface DetailSettings {

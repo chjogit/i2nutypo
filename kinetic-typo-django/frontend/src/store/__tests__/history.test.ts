@@ -86,6 +86,31 @@ describe("undo and redo", () => {
     expect(useProjectStore.getState().style.transitions).toHaveLength(0);
   });
 
+  it("takes back a text layer's words with its clips", () => {
+    const s = useProjectStore.getState();
+    const made = {
+      kind: "text" as const,
+      text: "제목",
+      font: "sans" as const,
+      weight: 700 as const,
+      color: "#ffffff",
+      outline: 0,
+      outlineColor: "#000000",
+    };
+    s.addProp({ id: "made-test", fileName: "글자", objectUrl: "", width: 300, height: 340, made }, 1);
+    vi.advanceTimersByTime(SETTLE_MS + 10);
+    useProjectStore.getState().updateMadeLayer("made-test", { ...made, text: "바뀐 제목" }, 600, 340);
+    vi.advanceTimersByTime(SETTLE_MS + 10);
+    const after = useProjectStore.getState().props.find((p) => p.id === "made-test");
+    expect(after?.made?.kind === "text" && after.made.text).toBe("바뀐 제목");
+    expect(after?.width).toBe(600);
+    expect(undo()).toBe(true);
+    const back = useProjectStore.getState().props.find((p) => p.id === "made-test");
+    expect(back?.made?.kind === "text" && back.made.text).toBe("제목");
+    expect(back?.width).toBe(300);
+    useProjectStore.getState().removeProp("made-test");
+  });
+
   it("is not a step when nothing changed in the end", () => {
     const s = useProjectStore.getState();
     const start = s.style.fontScale;
