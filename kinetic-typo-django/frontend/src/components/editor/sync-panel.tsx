@@ -22,6 +22,7 @@ import {
 import { useEngineStore } from "@/store/engine-store";
 import { useProjectStore } from "@/store/project-store";
 import { LocalEnginePanel } from "./local-engine-panel";
+import { PreciseAlign } from "./precise-align";
 import { Tip } from "@/components/ui/tip";
 import { ProgressTrack } from "@/components/ui/progress-track";
 import { toast } from "@/components/ui/toast";
@@ -515,6 +516,11 @@ export function SyncPanel() {
             )}
           </div>
         )}
+
+        <PreciseAlign
+          vocals={separatedVocals?.objectUrl === objectUrl ? separatedVocals.vocals : null}
+          disabled={busy}
+        />
 
         <details className="text-zinc-400">
           <summary className="cursor-pointer text-zinc-400">음원 없이 직접 배치</summary>

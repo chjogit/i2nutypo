@@ -277,7 +277,7 @@ function defaultEnds(lines: readonly LaneLine[], mainEnds: readonly number[], du
  * An ordinary line's written end only counts when it ends before the next
  * ordinary line; an overlapping line may run past it.
  */
-function lineEnds(lines: ReadonlyArray<LaneLine & { endTime: number | null }>, duration: number): number[] {
+export function lineEnds(lines: ReadonlyArray<LaneLine & { endTime: number | null }>, duration: number): number[] {
   const mainEnds = lines.map((l, i) => {
     const next = nextMainStart(lines, i, duration);
     const end = l.endTime !== null && l.endTime < next ? l.endTime : next;

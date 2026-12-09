@@ -49,4 +49,14 @@ describe("lyrics edits keep the work on unchanged lines", () => {
     expect(lines[1].timing).toEqual([0, 0.5]);
     expect(lines[2].lineStyle.lock).toBe(1);
   });
+
+  it("applying an alignment sets new character timing and keeps it where none was found", () => {
+    useProjectStore.getState().applyAlignment([2.5, 6.2, 13], [undefined, [0, 0.3, 0.6], undefined]);
+    const lines = useProjectStore.getState().lines;
+    expect(lines.map((l) => l.startTime)).toEqual([2.5, 6.2, 13]);
+    expect(lines[1].timing).toEqual([0, 0.3, 0.6]);
+    expect(lines[1].words.some((w) => w.chars)).toBe(true);
+    expect(lines[0].lineStyle.size).toBeCloseTo(1.4);
+    expect(lines[2].lineStyle.lock).toBe(1);
+  });
 });

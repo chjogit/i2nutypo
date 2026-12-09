@@ -252,6 +252,8 @@ interface ProjectActions {
   setSubtitles: (patch: Partial<SubtitleSettings>) => void;
   /** Rewrites the lyrics with new start times (one per current line). */
   applyLineTimes: (startTimes: readonly number[]) => void;
+  /** New starts plus detail timing per line (undefined keeps a line's own), from forced alignment. */
+  applyAlignment: (startTimes: readonly number[], timings: readonly (number[] | undefined)[]) => void;
   setFx: (key: FxToggleKey, on: boolean) => void;
   setFxGroup: (keys: readonly FxToggleKey[], on: boolean) => void;
   /** Replaces the lyrics and settings with a saved project file's; media stay. */
@@ -820,6 +822,23 @@ export const useProjectStore = create<ProjectStore>()(
           // word timing. Ends go back to "until the next line" (NaN) since starts moved.
           const timed = s.lines.map((l, i) => ({ ...toTimed(l), startTime: startTimes[i], endTime: NaN }));
           // fromTimed lowers the intro gate when a first line is found inside the intro
+          return fromTimed(s, timed);
+        }),
+
+      applyAlignment: (startTimes, timings) =>
+        set((s) => {
+          if (
+            startTimes.length !== s.lines.length ||
+            timings.length !== s.lines.length ||
+            s.lines.length === 0
+          )
+            return {};
+          const timed = s.lines.map((l, i) => ({
+            ...toTimed(l),
+            startTime: startTimes[i],
+            endTime: NaN,
+            timing: timings[i] ?? l.timing,
+          }));
           return fromTimed(s, timed);
         }),
 
