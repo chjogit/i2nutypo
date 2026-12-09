@@ -67,6 +67,7 @@ const worker = {
   entryPoints: {
     "whisper-worker": "src/workers/whisper.worker.ts",
     "separation-worker": "src/workers/separation.worker.ts",
+    "align-worker": "src/workers/align.worker.ts",
     // FFmpeg (WebAssembly) runs here for ProRes export; the program itself is fetched when first used
     "ffmpeg-worker": "node_modules/@ffmpeg/ffmpeg/dist/esm/worker.js",
   },
