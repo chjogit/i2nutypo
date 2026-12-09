@@ -55,6 +55,11 @@
     "license": "MIT"
   },
   {
+    "name": "gifenc",
+    "version": "1.0.3",
+    "license": "MIT"
+  },
+  {
     "name": "mediabunny",
     "version": "1.61.3",
     "license": "MPL-2.0"

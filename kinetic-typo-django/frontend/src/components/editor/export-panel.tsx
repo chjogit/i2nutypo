@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { GIF_FPS, GIF_SIZES, gifSize, type GifFps, type GifSize } from "@/lib/export/gif";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { FEATURES_NOW } from "@/lib/mode/mode";
 import {
@@ -136,6 +137,8 @@ export function ExportPanel() {
 
   const [quality, setQuality] = useState<VideoQuality>(1080);
   const [fps, setFps] = useState<VideoFps>(30);
+  const [gifShort, setGifShort] = useState<GifSize>(480);
+  const [gifFps, setGifFps] = useState<GifFps>(15);
   const [kind, setKind] = useState<ExportKind>("video");
   const [level, setLevel] = useState<EncodeLevel>("high");
   const [withAudio, setWithAudio] = useState(true);
@@ -202,7 +205,8 @@ export function ExportPanel() {
       const result = await exportVideo(useProjectStore.getState(), {
         kind,
         quality,
-        fps,
+        fps: kind === "gif" ? gifFps : fps,
+        gifSize: gifShort,
         level,
         withAudio,
         range: range ?? undefined,
@@ -221,7 +225,7 @@ export function ExportPanel() {
         },
       });
       const suffix =
-        kind === "video"
+        kind === "video" || kind === "gif"
           ? ""
           : kind === "mov"
             ? "-prores4444xq"
@@ -246,11 +250,13 @@ export function ExportPanel() {
             ? `${result.width}×${result.height} ${sequence.toUpperCase()} ${result.frames}장 ZIP`
             : result.extension === "mov"
               ? `${result.width}×${result.height} ProRes 4444 XQ (알파) MOV`
-              : result.extension === "mp4"
-                ? `${result.width}×${result.height} MP4`
-                : `${result.width}×${result.height} WebM (이 브라우저는 MP4 인코딩을 지원하지 않아 WebM으로 저장)`,
+              : result.extension === "gif"
+                ? `${result.width}×${result.height} GIF ${result.frames}장 (소리 없음)`
+                : result.extension === "mp4"
+                  ? `${result.width}×${result.height} MP4`
+                  : `${result.width}×${result.height} WebM (이 브라우저는 MP4 인코딩을 지원하지 않아 WebM으로 저장)`,
       });
-      toast("영상을 다 만들었습니다. 내보내기 칸에서 저장하세요.");
+      toast(`${kind === "gif" ? "GIF를" : "영상을"} 다 만들었습니다. 내보내기 칸에서 저장하세요.`);
     } catch (e) {
       await saveTo?.abort().catch(() => undefined);
       if (controller.signal.aborted) setVideo({ kind: "idle" });
@@ -282,7 +288,10 @@ export function ExportPanel() {
     );
   };
 
-  const size = outputSize(vertical ? "9:16" : aspectRatio, quality);
+  const shape = vertical ? "9:16" : aspectRatio;
+  const size = kind === "gif" ? gifSize(shape, gifShort) : outputSize(shape, quality);
+  /** "영상" covers MP4 and GIF; the file type is picked under it. */
+  const kindChip = (k: ExportKind) => k === kind || (k === "video" && kind === "gif");
 
   /** Picks the chorus (or busiest lyrics) for a short of `length` seconds, vertical. */
   const pickShort = (length: number) => {
@@ -334,19 +343,48 @@ export function ExportPanel() {
               key={k.value}
               type="button"
               role="radio"
-              aria-checked={k.value === kind}
+              aria-checked={kindChip(k.value)}
               disabled={running}
-              onClick={() => setKind(k.value)}
-              className={chip(k.value === kind)}
+              onClick={() => setKind(k.value === "video" && kind === "gif" ? "gif" : k.value)}
+              className={chip(kindChip(k.value))}
             >
               {k.label}
             </button>
           ))}
         </div>
         <p className="flex items-center gap-1.5 text-xs text-zinc-400">
-          {KINDS.find((k) => k.value === kind)?.label} 저장
-          <Tip>{KINDS.find((k) => k.value === kind)?.hint}</Tip>
+          {kind === "gif" ? "GIF" : KINDS.find((k) => k.value === kind)?.label} 저장
+          <Tip>
+            {kind === "gif"
+              ? "보이는 그대로 소리 없이 반복되는 GIF로 저장합니다. 메신저·게시판에 올리기 좋고, 색은 프레임마다 256색으로 줄어듭니다. 파일이 금방 커지니 일부 구간(10초 안팎)을 권장합니다."
+              : KINDS.find((k) => k.value === kind)?.hint}
+          </Tip>
         </p>
+        {(kind === "video" || kind === "gif") && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-zinc-400">파일 형식</span>
+            <div role="radiogroup" aria-label="파일 형식" className="flex rounded-md border border-zinc-800">
+              {(
+                [
+                  ["video", "MP4"],
+                  ["gif", "GIF"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  disabled={running}
+                  onClick={() => setKind(k)}
+                  className={chip(kind === k)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {(kind === "png" || kind === "layers") && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-zinc-400">이미지 형식</span>
@@ -368,33 +406,67 @@ export function ExportPanel() {
         )}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-zinc-400">해상도</span>
-          <div className="flex rounded-md border border-zinc-800">
-            {VIDEO_QUALITIES.map((q) => (
-              <button
-                key={q}
-                type="button"
-                disabled={running}
-                onClick={() => setQuality(q)}
-                className={chip(q === quality)}
-              >
-                {q === 2160 ? "4K" : `${q}p`}
-              </button>
-            ))}
-          </div>
-          <span className="ml-2 text-zinc-400">프레임</span>
-          <div className="flex rounded-md border border-zinc-800">
-            {([24, 30, 60] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                disabled={running}
-                onClick={() => setFps(f)}
-                className={chip(f === fps)}
-              >
-                {f}fps
-              </button>
-            ))}
-          </div>
+          {kind === "gif" ? (
+            <>
+              <div className="flex rounded-md border border-zinc-800">
+                {GIF_SIZES.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={running}
+                    onClick={() => setGifShort(q)}
+                    className={chip(q === gifShort)}
+                  >
+                    {q}p
+                  </button>
+                ))}
+              </div>
+              <span className="ml-2 text-zinc-400">프레임</span>
+              <div className="flex rounded-md border border-zinc-800">
+                {GIF_FPS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    disabled={running}
+                    onClick={() => setGifFps(f)}
+                    className={chip(f === gifFps)}
+                  >
+                    {f}fps
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex rounded-md border border-zinc-800">
+                {VIDEO_QUALITIES.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={running}
+                    onClick={() => setQuality(q)}
+                    className={chip(q === quality)}
+                  >
+                    {q === 2160 ? "4K" : `${q}p`}
+                  </button>
+                ))}
+              </div>
+              <span className="ml-2 text-zinc-400">프레임</span>
+              <div className="flex rounded-md border border-zinc-800">
+                {([24, 30, 60] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    disabled={running}
+                    onClick={() => setFps(f)}
+                    className={chip(f === fps)}
+                  >
+                    {f}fps
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {isVideoKind(kind) && (
             <>
               <span className="ml-2 text-zinc-400">화질</span>
@@ -539,11 +611,17 @@ export function ExportPanel() {
         )}
         {!isVideoKind(kind) && (
           <p className="flex items-center gap-1.5 text-xs text-amber-400/90">
-            {kind === "mov" ? "ProRes는 파일이 크고 오래 걸립니다" : "연속 이미지는 파일이 큽니다"}
+            {kind === "gif"
+              ? "GIF는 파일이 금방 커집니다"
+              : kind === "mov"
+                ? "ProRes는 파일이 크고 오래 걸립니다"
+                : "연속 이미지는 파일이 큽니다"}
             <Tip>
-              {kind === "mov"
-                ? "ProRes 4444 XQ는 브라우저 안에서 FFmpeg(WebAssembly)로 만듭니다. 처음 한 번 인코더(약 32MB)를 내려받고, 영상 인코딩보다 몇 배 느립니다. 영상과 프레임은 이 컴퓨터 밖으로 나가지 않습니다. 긴 곡은 일부 구간만 저장하거나 24fps를 쓰세요."
-                : `1초에 ${fps}장씩 쌓입니다. 긴 곡은 일부 구간만 저장하거나 24fps를 쓰세요. TGA·SGI는 PNG보다 몇 배 큽니다.`}
+              {kind === "gif"
+                ? `1초에 ${gifFps}장씩 쌓이고 소리는 들어가지 않습니다. 긴 곡은 위 "일부 구간만"으로 10초 안팎을 고르거나 360p·10fps를 쓰세요.`
+                : kind === "mov"
+                  ? "ProRes 4444 XQ는 브라우저 안에서 FFmpeg(WebAssembly)로 만듭니다. 처음 한 번 인코더(약 32MB)를 내려받고, 영상 인코딩보다 몇 배 느립니다. 영상과 프레임은 이 컴퓨터 밖으로 나가지 않습니다. 긴 곡은 일부 구간만 저장하거나 24fps를 쓰세요."
+                  : `1초에 ${fps}장씩 쌓입니다. 긴 곡은 일부 구간만 저장하거나 24fps를 쓰세요. TGA·SGI는 PNG보다 몇 배 큽니다.`}
             </Tip>
           </p>
         )}
@@ -602,9 +680,11 @@ export function ExportPanel() {
           >
             {lineCount === 0
               ? "가사를 넣으면 영상을 만들 수 있어요"
-              : isVideoKind(kind)
-                ? `MP4 ${KINDS.find((k) => k.value === kind)?.label} 만들기`
-                : `${KINDS.find((k) => k.value === kind)?.label} ZIP 만들기`}
+              : kind === "gif"
+                ? "GIF 만들기"
+                : isVideoKind(kind)
+                  ? `MP4 ${KINDS.find((k) => k.value === kind)?.label} 만들기`
+                  : `${KINDS.find((k) => k.value === kind)?.label} ZIP 만들기`}
           </GlassButton>
         )}
         {isVideoKind(kind) && !hasAudio && lineCount > 0 && (
