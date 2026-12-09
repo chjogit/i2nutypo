@@ -23,6 +23,7 @@ import { useProjectStore } from "@/store/project-store";
 import { ensureKineticFonts, kineticFontsReady } from "@/lib/render/kinetic/fonts";
 import { motionStyleOf } from "@/lib/render/kinetic/styles";
 import { IllustrationOverlay } from "./illustration-overlay";
+import { NumberPanel } from "./number-panel";
 import { ElementOverlay } from "./element-overlay";
 import { MiniPreview, useMiniPreviewEnabled } from "./mini-preview";
 import { Tip } from "@/components/ui/tip";
@@ -62,6 +63,7 @@ export function Preview() {
   const setLayout = useLayoutStore((s) => s.set);
   const px = pixelSize(aspectRatio, quality);
   const previewHeight = useLayoutStore((s) => s.previewHeight);
+  const numberPanel = useLayoutStore((s) => s.numberPanel);
 
   // Render loop
   useEffect(() => {
@@ -173,6 +175,7 @@ export function Preview() {
           <TextBoxOverlay canvasRef={canvasRef} boundsRef={boundsRef} overrideRef={overrideRef} />
           <ElementOverlay canvasRef={canvasRef} boundsRef={boundsRef} />
           {FEATURES_NOW.characters && <IllustrationOverlay canvasRef={canvasRef} />}
+          {FEATURES_NOW.characters && numberPanel && <NumberPanel />}
           {safeZone && aspectRatio === "9:16" && <ShortsSafeZone />}
         </div>
         <PreviewSizeHandle
@@ -197,8 +200,22 @@ export function Preview() {
               " 일러스트 칸이나 타임라인에서 캐릭터·소품을 고르면 여기서 끌어 옮기고 모서리로 크기, 위쪽 점으로 회전을 바꿉니다."}
           </Tip>
         </span>
+        {FEATURES_NOW.characters && (
+          <label
+            className="ml-auto flex shrink-0 items-center gap-1 text-xs text-zinc-400"
+            title="타임라인에서 일러스트·글자·도형 구간을 고르면 미리보기 오른쪽 위에 위치·크기·회전 같은 값을 숫자로 띄웁니다. 값을 좌우로 끌거나 직접 입력합니다"
+          >
+            <input
+              type="checkbox"
+              checked={numberPanel}
+              onChange={(e) => setLayout({ numberPanel: e.target.checked })}
+              className="accent-tide-500"
+            />
+            숫자 패널
+          </label>
+        )}
         <label
-          className="ml-auto flex shrink-0 items-center gap-1 text-xs text-zinc-400"
+          className={`${FEATURES_NOW.characters ? "" : "ml-auto "}flex shrink-0 items-center gap-1 text-xs text-zinc-400`}
           title="아래로 스크롤해 미리보기가 안 보이면 화면 구석에 작은 미리보기 창을 띄웁니다"
         >
           <input

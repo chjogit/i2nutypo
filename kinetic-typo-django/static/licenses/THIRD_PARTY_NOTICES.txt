@@ -971,6 +971,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
+tweakpane 4.0.5 (MIT)
+========================================================================
+Licensed under MIT; the package ships no separate licence file.
+
+========================================================================
 zustand 5.0.16 (MIT)
 ========================================================================
 MIT License
