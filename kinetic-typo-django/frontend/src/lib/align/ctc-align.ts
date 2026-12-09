@@ -21,7 +21,7 @@ export interface TokenSpan {
   charIndex: number;
   startFrame: number;
   endFrame: number;
-  /** Mean probability of the character over its frames, 0..1. */
+  /** Highest probability of the character over its frames, 0..1. */
   score: number;
 }
 
@@ -126,8 +126,9 @@ export function forcedAlign(
 
   const first = new Int32Array(n).fill(-1);
   const last = new Int32Array(n).fill(-1);
-  const sum = new Float64Array(n);
-  const count = new Int32Array(n);
+  // Peak probability per token: a sung vowel is held for many frames whose
+  // probabilities fall off, so the clearest frame says more than the mean
+  const peak = new Float64Array(n);
   let j = n;
   for (let t = frames - 1; t >= 0; t--) {
     const c = how[t * W + j];
@@ -135,8 +136,7 @@ export function forcedAlign(
       const k = j - 1;
       if (last[k] < 0) last[k] = t;
       first[k] = t;
-      sum[k] += Math.exp(lp(t, tokens[k].id));
-      count[k]++;
+      peak[k] = Math.max(peak[k], Math.exp(lp(t, tokens[k].id)));
     }
     if (c === 2) j--;
   }
@@ -149,13 +149,13 @@ export function forcedAlign(
       charIndex,
       startFrame: first[k],
       endFrame: last[k] + 1,
-      score: count[k] > 0 ? sum[k] / count[k] : 0,
+      score: peak[k],
     };
     // Jamo of one syllable share one character: merge them
     const prev = spans[spans.length - 1];
     if (prev && prev.charIndex === charIndex) {
       prev.endFrame = span.endFrame;
-      prev.score = (prev.score + span.score) / 2;
+      prev.score = Math.min(prev.score, span.score);
     } else spans.push(span);
   }
   const score = spans.reduce((a, s) => a + s.score, 0) / spans.length;
@@ -168,16 +168,18 @@ export function forcedAlign(
  * next known one does (or where the last known one ended, at the end).
  *
  * @param offsetSec where the aligned audio starts in the song
+ * @param frameSec length of one frame (audio cut into chunks gives slightly other than FRAME_SEC)
  */
 export function charStartTimes(
   charCount: number,
   spans: readonly TokenSpan[],
   offsetSec: number,
+  frameSec = FRAME_SEC,
 ): number[] | null {
   if (spans.length === 0) return null;
   const at = new Array<number | null>(charCount).fill(null);
-  for (const s of spans) at[s.charIndex] = offsetSec + s.startFrame * FRAME_SEC;
-  const end = offsetSec + spans[spans.length - 1].endFrame * FRAME_SEC;
+  for (const s of spans) at[s.charIndex] = offsetSec + s.startFrame * frameSec;
+  const end = offsetSec + spans[spans.length - 1].endFrame * frameSec;
   let next = end;
   for (let i = charCount - 1; i >= 0; i--) {
     const v = at[i];

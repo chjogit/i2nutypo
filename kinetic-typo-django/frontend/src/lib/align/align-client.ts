@@ -1,4 +1,5 @@
-import type { AlignLineResult, AlignRequest, AlignResponse } from "./protocol";
+import type { AlignRequest, AlignResponse } from "./protocol";
+import type { LineAlignment } from "./two-pass";
 
 export interface AlignCallbacks {
   onStatus: (status: "loading-model" | "aligning") => void;
@@ -7,7 +8,7 @@ export interface AlignCallbacks {
 }
 
 export interface AlignHandle {
-  result: Promise<AlignLineResult[]>;
+  result: Promise<(LineAlignment | null)[]>;
   cancel: () => void;
 }
 
@@ -15,12 +16,13 @@ export interface AlignHandle {
 export function alignInWorker(
   audio: Float32Array,
   language: AlignRequest["language"],
-  segments: AlignRequest["segments"],
+  lines: AlignRequest["lines"],
+  duration: number,
   callbacks: AlignCallbacks,
 ): AlignHandle {
   const worker = new Worker(new URL("./align-worker.js", import.meta.url), { type: "module" });
   let rejectFn: (err: Error) => void = () => {};
-  const result = new Promise<AlignLineResult[]>((resolve, reject) => {
+  const result = new Promise<(LineAlignment | null)[]>((resolve, reject) => {
     rejectFn = reject;
     worker.onmessage = (e: MessageEvent<AlignResponse>) => {
       const msg = e.data;
@@ -40,7 +42,7 @@ export function alignInWorker(
       reject(new Error(e.message || "정렬 워커 오류"));
     };
   });
-  const req: AlignRequest = { type: "align", language, audio, segments };
+  const req: AlignRequest = { type: "align", language, audio, lines, duration };
   worker.postMessage(req, [audio.buffer]);
   return {
     result,

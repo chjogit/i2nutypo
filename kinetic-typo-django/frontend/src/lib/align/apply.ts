@@ -5,8 +5,8 @@ import { sanitizeTiming } from "@/lib/lyrics/line-options";
 // Turns forced-alignment results into new line starts and per-character
 // detail timing (";t=" shares), the same form the detail timeline writes.
 
-/** Below this mean character probability a line's alignment is not trusted and the line keeps its times. */
-export const MIN_ALIGN_SCORE = 0.25;
+/** Below this mean peak character probability a line's alignment is not trusted and the line keeps its times. */
+export const MIN_ALIGN_SCORE = 0.35;
 
 /** What the model is asked to spell for a line, and which character of it each timing mark is. */
 export function alignText(line: Pick<LyricLine, "words">): { text: string; marks: number[] } {
@@ -25,6 +25,9 @@ export function alignText(line: Pick<LyricLine, "words">): { text: string; marks
 /** Per line: each character's start in song seconds (null where the line was not aligned) and how sure. */
 export type LineAlignResult = { charTimes: number[]; score: number } | null;
 
+/** Why a line took the alignment or kept its times. */
+export type AlignOutcome = "applied" | "low" | "order" | "none" | "overlap";
+
 export interface AlignPlan {
   startTimes: number[];
   /** Detail timing per line; undefined keeps the line's own. */
@@ -33,11 +36,12 @@ export interface AlignPlan {
   aligned: number;
   /** Mean score of the lines that were aligned at all. */
   meanScore: number;
+  outcomes: AlignOutcome[];
 }
 
 /**
  * New starts and character timing from the alignment. A line takes it when
- * its score is high enough and its start stays after the line before;
+ * its score is high enough and its start stays between the lines around it;
  * overlapping ("&") lines and lines that miss keep their times.
  */
 export function planAlignment(
@@ -52,13 +56,17 @@ export function planAlignment(
   let aligned = 0;
   let scoreSum = 0;
   let scored = 0;
+  const outcomes: AlignOutcome[] = lines.map(() => "none");
   lines.forEach((line, i) => {
     const r = results[i];
     if (r) {
       scoreSum += r.score;
       scored++;
     }
-    if (line.overlap) return;
+    if (line.overlap) {
+      outcomes[i] = "overlap";
+      return;
+    }
     const { marks } = alignText(line);
     const ok = r && r.score >= minScore && marks.length > 0 && marks.every((m) => m < r.charTimes.length);
     const start = ok ? r.charTimes[marks[0]] : null;
@@ -66,9 +74,26 @@ export function planAlignment(
       startTimes[i] = Math.round(start * 100) / 100;
       marksAt[i] = marks.map((m) => r.charTimes[m]);
       aligned++;
-    }
+      outcomes[i] = "applied";
+    } else if (r) outcomes[i] = r.score < minScore ? "low" : "order";
     prev = startTimes[i];
   });
+  // A line moved past the next one (which kept its time) would swap their order: undo it, until all are in order
+  const main = lines.map((l, i) => i).filter((i) => !lines[i].overlap);
+  for (let guard = 0; guard < main.length; guard++) {
+    const k = main.findIndex((i, n) => {
+      if (outcomes[i] !== "applied") return false;
+      const before = n > 0 ? startTimes[main[n - 1]] : -Infinity;
+      const after = n + 1 < main.length ? startTimes[main[n + 1]] : Infinity;
+      return !(startTimes[i] > before + 0.05 && startTimes[i] < after - 0.05);
+    });
+    if (k < 0) break;
+    const i = main[k];
+    startTimes[i] = lines[i].startTime;
+    marksAt[i] = null;
+    outcomes[i] = "order";
+    aligned--;
+  }
   const ends = lineEnds(
     lines.map((l, i) => ({ startTime: startTimes[i], endTime: null, overlap: l.overlap })),
     duration,
@@ -79,5 +104,5 @@ export function planAlignment(
     const span = Math.max(0.01, ends[i] - startTimes[i]);
     return sanitizeTiming(marks.map((t) => Math.round(((t - startTimes[i]) / span) * 1000) / 1000));
   });
-  return { startTimes, timings, aligned, meanScore: scored ? scoreSum / scored : 0 };
+  return { startTimes, timings, aligned, meanScore: scored ? scoreSum / scored : 0, outcomes };
 }

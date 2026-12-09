@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatLrcTime } from "@/lib/lyrics/parse";
 import { detectLyricsLanguage } from "@/lib/lyrics/tokenize";
 import { alignInWorker, type AlignHandle } from "@/lib/align/align-client";
-import { planAlignment, type LineAlignResult } from "@/lib/align/apply";
+import { planAlignment } from "@/lib/align/apply";
 import { alignModelFor } from "@/lib/align/models";
-import { planSegments } from "@/lib/align/segments";
+import { formatAlignLog } from "@/lib/align/log";
+import { alignLinesOf } from "@/lib/align/segments";
+import type { LineAlignment } from "@/lib/align/two-pass";
 import { decodeForWhisper } from "@/lib/sync/whisper-client";
 import { useProjectStore } from "@/store/project-store";
 import { Tip } from "@/components/ui/tip";
@@ -16,7 +18,7 @@ type Phase =
   | { kind: "decoding" }
   | { kind: "loading-model"; progress: number }
   | { kind: "aligning"; progress: number }
-  | { kind: "done"; results: LineAlignResult[]; fromVocals: boolean }
+  | { kind: "done"; results: (LineAlignment | null)[]; fromVocals: boolean }
   | { kind: "error"; message: string };
 
 /**
@@ -48,13 +50,13 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
   const run = async () => {
     if (audio.kind !== "upload" || !model || busy) return;
     const project = useProjectStore.getState();
-    const segments = planSegments(project.lines, project.duration);
-    if (segments.length === 0) return;
+    const targets = alignLinesOf(project.lines);
+    if (targets.length === 0) return;
     try {
       setPhase({ kind: "decoding" });
       // The worker takes the samples it is sent, so the kept vocals are copied
       const pcm = vocals ? vocals.slice() : await decodeForWhisper(audio.objectUrl);
-      const job = alignInWorker(pcm, model.language, segments, {
+      const job = alignInWorker(pcm, model.language, targets, project.duration, {
         onStatus: (s) =>
           setPhase(
             s === "loading-model"
@@ -67,9 +69,8 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
       jobRef.current = job;
       const found = await job.result;
       jobRef.current = null;
-      const results: LineAlignResult[] = project.lines.map(() => null);
-      for (const r of found)
-        if (!("failed" in r)) results[r.lineIdx] = { charTimes: r.charTimes, score: r.score };
+      const results: (LineAlignment | null)[] = project.lines.map(() => null);
+      for (const r of found) if (r) results[r.lineIdx] = r;
       setPhase({ kind: "done", results, fromVocals: Boolean(vocals) });
     } catch (err) {
       jobRef.current = null;
@@ -143,7 +144,8 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
             <span className="font-semibold text-emerald-300">{plan.aligned}줄</span>을 글자 단위로 맞췄습니다
             {done.fromVocals ? " (분리된 보컬)" : " (원곡)"}. 평균 확신도{" "}
             <span className="font-semibold text-tide-200">{Math.round(plan.meanScore * 100)}%</span>. 확신이
-            낮거나 앞 줄보다 앞서는 줄은 지금 시간을 그대로 둡니다.
+            낮거나 앞뒤 줄과 순서가 꼬이는 줄은 지금 시간을 그대로 둡니다. 확신이 높은 줄 사이의 줄들은 한 번
+            더 함께 정렬했습니다(2차).
           </p>
           <ol className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-800 p-2">
             {lines.map((line, i) => {
@@ -165,6 +167,12 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
               );
             })}
           </ol>
+          <details>
+            <summary className="cursor-pointer text-zinc-400">줄별 정렬 기록 (문제 확인용)</summary>
+            <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap font-mono text-xs text-zinc-400">
+              {formatAlignLog(lines, done.results, plan)}
+            </pre>
+          </details>
           <div className="flex items-center gap-2">
             <button
               type="button"

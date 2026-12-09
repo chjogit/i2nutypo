@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseLyrics } from "@/lib/lyrics/parse";
 import { alignText, planAlignment } from "../apply";
-import { normalizeAudio, planSegments, PAD_BEFORE, MAX_SEGMENT_SEC } from "../segments";
+import { alignLinesOf, normalizeAudio } from "../segments";
+import { formatAlignLog } from "../log";
 
 const lines = parseLyrics(
   ["[00:10.00] 너를 봐", "[00:15.00] 하늘", "[00:15.00] & 우우", "[00:40.00] 끝"].join("\n"),
@@ -17,18 +18,13 @@ describe("alignText", () => {
   });
 });
 
-describe("planSegments", () => {
-  const segs = planSegments(lines, 60);
-  it("skips overlapping lines and pads each line", () => {
-    expect(segs.map((s) => s.lineIdx)).toEqual([0, 1, 3]);
-    expect(segs[0].start).toBeCloseTo(10 - PAD_BEFORE);
-    expect(segs[0].end).toBeCloseTo(15.5);
-  });
-  it("caps a long line", () => {
-    expect(segs[1].end - segs[1].start).toBeCloseTo(MAX_SEGMENT_SEC);
-  });
-  it("stops at the song end", () => {
-    expect(planSegments(lines, 45)[2].end).toBe(45);
+describe("alignLinesOf", () => {
+  it("skips overlapping lines", () => {
+    expect(alignLinesOf(lines).map((l) => [l.lineIdx, l.text, l.start])).toEqual([
+      [0, "너를 봐", 10],
+      [1, "하늘", 15],
+      [3, "끝", 40],
+    ]);
   });
 });
 
@@ -38,6 +34,7 @@ describe("planAlignment", () => {
     const plan = planAlignment(lines, results, 60);
     expect(plan.startTimes[0]).toBe(10.4);
     expect(plan.aligned).toBe(1);
+    expect(plan.outcomes).toEqual(["applied", "none", "overlap", "none"]);
     const span = 15 - 10.4;
     expect(plan.timings[0]).toEqual([
       0,
@@ -52,12 +49,40 @@ describe("planAlignment", () => {
     const plan = planAlignment(lines, results, 60);
     expect(plan.startTimes[0]).toBe(10);
     expect(plan.aligned).toBe(0);
+    expect(plan.outcomes[0]).toBe("low");
   });
 
   it("refuses a start that would go before the previous line", () => {
     const results = [null, { charTimes: [9, 9.5], score: 0.9 }, null, null];
     const plan = planAlignment(lines, results, 60);
     expect(plan.startTimes[1]).toBe(15);
+    expect(plan.outcomes[1]).toBe("order");
+  });
+
+  it("refuses a start that would pass the next line", () => {
+    const results = [{ charTimes: [16, 16.2, 16.5, 16.8], score: 0.9 }, null, null, null];
+    const plan = planAlignment(lines, results, 60);
+    expect(plan.startTimes[0]).toBe(10);
+    expect(plan.outcomes[0]).toBe("order");
+    expect(plan.aligned).toBe(0);
+    expect(plan.timings[0]).toBeUndefined();
+  });
+
+  it("writes a record line per line", () => {
+    const r = {
+      lineIdx: 0,
+      charTimes: [10.4, 10.9, 11.2, 11.6],
+      endSec: 12,
+      score: 0.8,
+      pass: 2 as const,
+      from: 9,
+      to: 14.5,
+      together: 2,
+    };
+    const plan = planAlignment(lines, [r, null, null, null], 60);
+    const log = formatAlignLog(lines, [r, null, null, null], plan).split("\n");
+    expect(log[0]).toBe("0:10.0 → 0:10.4 | 2차(0:09.0~0:14.5, 2줄 함께) 80% | 적용 | 너를 봐");
+    expect(log[1]).toBe("0:15.0 | - | 글자를 못 찾음 | 하늘");
   });
 });
 
