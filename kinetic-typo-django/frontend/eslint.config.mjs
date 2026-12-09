@@ -4,7 +4,8 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["node_modules/**"] },
+  // Liquid Glass is copied verbatim from its MIT source and is not edited here
+  { ignores: ["node_modules/**", "src/components/liquid-glass/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
