@@ -1,4 +1,5 @@
 import type { AlignLanguage } from "./models";
+import type { AlignLine, LineAlignment } from "./two-pass";
 
 /** wav2vec2 hears 16 kHz mono. */
 export const ALIGN_SAMPLE_RATE = 16000;
@@ -8,15 +9,14 @@ export type AlignRequest = {
   language: AlignLanguage;
   /** Whole song (or its separated vocals), mono 16 kHz. */
   audio: Float32Array;
-  segments: { lineIdx: number; text: string; start: number; end: number }[];
+  duration: number;
+  lines: AlignLine[];
 };
-
-export type AlignLineResult =
-  { lineIdx: number; charTimes: number[]; score: number } | { lineIdx: number; failed: true };
 
 export type AlignResponse =
   | { type: "status"; status: "loading-model" | "aligning" }
   | { type: "load-progress"; progress: number }
   | { type: "align-progress"; progress: number }
-  | { type: "aligned"; lines: AlignLineResult[] }
+  /** One result per requested line, in order; null where nothing was found. */
+  | { type: "aligned"; lines: (LineAlignment | null)[] }
   | { type: "error"; message: string };

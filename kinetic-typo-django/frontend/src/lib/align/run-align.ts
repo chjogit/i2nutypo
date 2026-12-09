@@ -1,8 +1,9 @@
 /// <reference lib="webworker" />
 import * as ort from "onnxruntime-web";
-import { charStartTimes, forcedAlign, logSoftmaxRows, tokenizeForVocab } from "./ctc-align";
+import { logSoftmaxRows } from "./ctc-align";
 import { ALIGN_MODELS, alignModelUrl, type AlignModelInfo } from "./models";
-import { ALIGN_SAMPLE_RATE, type AlignLineResult, type AlignRequest, type AlignResponse } from "./protocol";
+import { ALIGN_SAMPLE_RATE, type AlignRequest, type AlignResponse } from "./protocol";
+import { alignLines, type EmitFn } from "./two-pass";
 import { normalizeAudio } from "./segments";
 
 // Runs inside the align worker (workers/align.worker.ts). The model is
@@ -63,36 +64,59 @@ async function loadModel(m: AlignModelInfo, post: (msg: AlignResponse) => void) 
   return { session, vocab, blank };
 }
 
+/** Model input is cut into chunks this long, so a long stretch fits in memory. */
+const CHUNK_SEC = 15;
+
 export async function runAlign(req: AlignRequest, post: (msg: AlignResponse) => void): Promise<void> {
   post({ type: "status", status: "loading-model" });
   const { session, vocab, blank } = await loadModel(ALIGN_MODELS[req.language], post);
   post({ type: "status", status: "aligning" });
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];
-  const lines: AlignLineResult[] = [];
-  try {
-    for (const [k, seg] of req.segments.entries()) {
-      const from = Math.floor(seg.start * ALIGN_SAMPLE_RATE);
-      const to = Math.min(req.audio.length, Math.ceil(seg.end * ALIGN_SAMPLE_RATE));
-      const tokens = tokenizeForVocab(seg.text, vocab);
-      let result: AlignLineResult = { lineIdx: seg.lineIdx, failed: true };
-      if (to - from > ALIGN_SAMPLE_RATE * 0.2 && tokens.length > 0) {
-        const input = normalizeAudio(req.audio.subarray(from, to));
-        const feeds = { [inputName]: new ort.Tensor("float32", input, [1, input.length]) };
-        const out = (await session.run(feeds))[outputName];
-        const [, frames, vocabSize] = out.dims as number[];
-        const logProbs = logSoftmaxRows(out.data as Float32Array, frames, vocabSize);
-        out.dispose?.();
-        const aligned = forcedAlign(logProbs, frames, vocabSize, tokens, blank);
-        const times =
-          aligned && charStartTimes(Array.from(seg.text).length, aligned.spans, from / ALIGN_SAMPLE_RATE);
-        if (aligned && times) result = { lineIdx: seg.lineIdx, charTimes: times, score: aligned.score };
-      }
-      lines.push(result);
-      post({ type: "align-progress", progress: (k + 1) / req.segments.length });
+
+  const emit: EmitFn = async (startSec, endSec) => {
+    const from = Math.max(0, Math.floor(startSec * ALIGN_SAMPLE_RATE));
+    const to = Math.min(req.audio.length, Math.ceil(endSec * ALIGN_SAMPLE_RATE));
+    if (to - from < ALIGN_SAMPLE_RATE * 0.2) return null;
+    const chunk = CHUNK_SEC * ALIGN_SAMPLE_RATE;
+    const parts: Float32Array[] = [];
+    let frames = 0;
+    let vocabSize = 0;
+    for (let at = from; at < to; at += chunk) {
+      // A short tail joins the chunk before it
+      const end = to - (at + chunk) < ALIGN_SAMPLE_RATE * 2 ? to : at + chunk;
+      const input = normalizeAudio(req.audio.subarray(at, end));
+      const out = (await session.run({ [inputName]: new ort.Tensor("float32", input, [1, input.length]) }))[
+        outputName
+      ];
+      const [, t, v] = out.dims as number[];
+      parts.push(logSoftmaxRows(out.data as Float32Array, t, v));
+      out.dispose?.();
+      frames += t;
+      vocabSize = v;
+      if (end === to) break;
     }
+    const logProbs = new Float32Array(frames * vocabSize);
+    let at = 0;
+    for (const p of parts) {
+      logProbs.set(p, at);
+      at += p.length;
+    }
+    return {
+      logProbs,
+      frames,
+      vocabSize,
+      startSec: from / ALIGN_SAMPLE_RATE,
+      frameSec: (to - from) / ALIGN_SAMPLE_RATE / frames,
+    };
+  };
+
+  try {
+    const lines = await alignLines(req.lines, req.duration, vocab, blank, emit, (progress) =>
+      post({ type: "align-progress", progress }),
+    );
+    post({ type: "aligned", lines });
   } finally {
     await session.release();
   }
-  post({ type: "aligned", lines });
 }
