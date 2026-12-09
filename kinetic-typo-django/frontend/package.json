@@ -22,11 +22,13 @@
     "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "tweakpane": "^4.0.5",
     "zustand": "^5.0.8"
   },
   "devDependencies": {
     "@eslint/js": "^9",
     "@tailwindcss/postcss": "^4",
+    "@tweakpane/core": "^2.0.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "esbuild": "^0.28.2",

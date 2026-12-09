@@ -22,6 +22,8 @@ interface LayoutStore {
   leftOpen: boolean;
   rightOpen: boolean;
   paletteOpen: boolean;
+  /** The number panel shows over the preview while a layer clip is picked. */
+  numberPanel: boolean;
   set: (patch: Partial<Omit<LayoutStore, "set" | "load">>) => void;
   load: () => void;
 }
@@ -41,6 +43,7 @@ const SAVED: Array<keyof LayoutStore> = [
   "rightWidth",
   "leftOpen",
   "rightOpen",
+  "numberPanel",
 ];
 
 export const useLayoutStore = create<LayoutStore>()((set, get) => ({
@@ -53,6 +56,7 @@ export const useLayoutStore = create<LayoutStore>()((set, get) => ({
   leftOpen: true,
   rightOpen: true,
   paletteOpen: false,
+  numberPanel: true,
   set: (patch) => {
     set(patch);
     try {
@@ -80,6 +84,7 @@ export const useLayoutStore = create<LayoutStore>()((set, get) => ({
         rightWidth: clamp(raw.rightWidth, RIGHT_RANGE, DEFAULT_RIGHT),
         leftOpen: raw.leftOpen !== false,
         rightOpen: raw.rightOpen !== false,
+        numberPanel: raw.numberPanel !== false,
       });
     } catch {
       // Nothing saved or storage blocked
