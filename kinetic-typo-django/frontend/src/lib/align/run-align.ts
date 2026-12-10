@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import * as ort from "onnxruntime-web";
 import { logSoftmaxRows } from "./ctc-align";
-import { ALIGN_MODELS, alignModelUrl, type AlignModelInfo } from "./models";
+import { ALIGN_MODELS, alignModelUrl, type AlignModelInfo, type AlignPrecision } from "./models";
 import { ALIGN_SAMPLE_RATE, type AlignRequest, type AlignResponse } from "./protocol";
 import { alignLines, type EmitFn } from "./two-pass";
 import { normalizeAudio } from "./segments";
@@ -49,19 +49,30 @@ export async function cachedBytes(url: string, onProgress?: (p: number) => void)
   return bytes.buffer;
 }
 
-async function loadModel(m: AlignModelInfo, post: (msg: AlignResponse) => void) {
+async function loadModel(m: AlignModelInfo, precision: AlignPrecision, post: (msg: AlignResponse) => void) {
   const vocabJson = (await (
     await fetch(alignModelUrl(m, m.vocab), { referrerPolicy: "no-referrer" })
   ).json()) as Record<string, number>;
   const vocab = new Map(Object.entries(vocabJson));
   const blank = vocab.get(m.blankToken);
   if (blank === undefined) throw new Error(`정렬 모델 어휘에 ${m.blankToken}이 없습니다`);
-  const bytes = await cachedBytes(alignModelUrl(m, m.file), (progress) =>
-    post({ type: "load-progress", progress }),
-  );
   ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-  const session = await ort.InferenceSession.create(new Uint8Array(bytes), { executionProviders: ["wasm"] });
-  return { session, vocab, blank };
+  const open = async (file: string, provider: "webgpu" | "wasm") => {
+    const bytes = await cachedBytes(alignModelUrl(m, file), (progress) =>
+      post({ type: "load-progress", progress }),
+    );
+    return ort.InferenceSession.create(new Uint8Array(bytes), { executionProviders: [provider] });
+  };
+  if (precision === "fp16" && m.gpuFile) {
+    try {
+      return { session: await open(m.gpuFile, "webgpu"), vocab, blank };
+    } catch (err) {
+      // No GPU, or no half-precision support on it: the int8 model on the CPU still works
+      console.warn("Alignment on WebGPU failed, using the CPU model:", err);
+      post({ type: "fallback", reason: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return { session: await open(m.file, "wasm"), vocab, blank };
 }
 
 /** Model input is cut into chunks this long, so a long stretch fits in memory. */
@@ -69,7 +80,7 @@ const CHUNK_SEC = 15;
 
 export async function runAlign(req: AlignRequest, post: (msg: AlignResponse) => void): Promise<void> {
   post({ type: "status", status: "loading-model" });
-  const { session, vocab, blank } = await loadModel(ALIGN_MODELS[req.language], post);
+  const { session, vocab, blank } = await loadModel(ALIGN_MODELS[req.language], req.precision, post);
   post({ type: "status", status: "aligning" });
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];

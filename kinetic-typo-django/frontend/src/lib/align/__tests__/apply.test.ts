@@ -72,6 +72,20 @@ describe("planAlignment", () => {
     ).toBe("low");
   });
 
+  it("takes a confirmed line at a low score when its start agrees within a second", () => {
+    const near = { charTimes: [10.4, 10.9, 11.2, 11.6], score: 0.2 };
+    const far = { charTimes: [11.5, 11.9, 12.2, 12.6], score: 0.2 };
+    const sure = new Set([0]);
+    const plan = planAlignment(lines, [near, null, null, null], 60, undefined, sure);
+    expect(plan.outcomes[0]).toBe("agreed");
+    expect(plan.startTimes[0]).toBe(10.4);
+    expect(plan.timings[0]).toBeDefined();
+    expect(planAlignment(lines, [far, null, null, null], 60, undefined, sure).outcomes[0]).toBe("low");
+    expect(planAlignment(lines, [near, null, null, null], 60).outcomes[0]).toBe("low");
+    const nothing = { ...near, score: 0.01 };
+    expect(planAlignment(lines, [nothing, null, null, null], 60, undefined, sure).outcomes[0]).toBe("low");
+  });
+
   it("refuses a start that would pass the next line", () => {
     const results = [{ charTimes: [16, 16.2, 16.5, 16.8], score: 0.9 }, null, null, null];
     const plan = planAlignment(lines, results, 60);

@@ -20,6 +20,9 @@ export interface AlignModelInfo {
   blankToken: string;
   /** Download size in MB, for the button. */
   sizeMb: number;
+  /** Half-precision weights run on the GPU (WebGPU): sharper than int8, larger download. */
+  gpuFile?: string;
+  gpuSizeMb?: number;
   license: string;
   source: string;
 }
@@ -34,6 +37,8 @@ export const ALIGN_MODELS: Record<AlignLanguage, AlignModelInfo> = {
     vocab: "vocab.json",
     blankToken: "[PAD]",
     sizeMb: 356,
+    gpuFile: "onnx/model_fp16.onnx",
+    gpuSizeMb: 634,
     license: "Apache-2.0",
     source: "kresnik/wav2vec2-large-xlsr-korean",
   },
@@ -61,3 +66,6 @@ export function alignModelFor(language: LanguageCode): AlignModelInfo | null {
   if (language === "ja-JP") return ALIGN_MODELS.ja;
   return null;
 }
+
+/** int8 on the CPU (WebAssembly), or half precision on the GPU (WebGPU). */
+export type AlignPrecision = "int8" | "fp16";

@@ -5,6 +5,7 @@ export interface AlignCallbacks {
   onStatus: (status: "loading-model" | "aligning") => void;
   onLoadProgress: (progress: number) => void;
   onProgress: (progress: number) => void;
+  onFallback?: (reason: string) => void;
 }
 
 export interface AlignHandle {
@@ -16,6 +17,7 @@ export interface AlignHandle {
 export function alignInWorker(
   audio: Float32Array,
   language: AlignRequest["language"],
+  precision: AlignRequest["precision"],
   lines: AlignRequest["lines"],
   duration: number,
   callbacks: AlignCallbacks,
@@ -29,6 +31,7 @@ export function alignInWorker(
       if (msg.type === "status") callbacks.onStatus(msg.status);
       else if (msg.type === "load-progress") callbacks.onLoadProgress(msg.progress);
       else if (msg.type === "align-progress") callbacks.onProgress(msg.progress);
+      else if (msg.type === "fallback") callbacks.onFallback?.(msg.reason);
       else if (msg.type === "aligned") {
         worker.terminate();
         resolve(msg.lines);
@@ -42,7 +45,7 @@ export function alignInWorker(
       reject(new Error(e.message || "정렬 워커 오류"));
     };
   });
-  const req: AlignRequest = { type: "align", language, audio, lines, duration };
+  const req: AlignRequest = { type: "align", language, precision, audio, lines, duration };
   worker.postMessage(req, [audio.buffer]);
   return {
     result,
