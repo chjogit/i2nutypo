@@ -16,6 +16,15 @@ export const MIN_ALIGN_SCORE = 0.3;
  * between them, so a lower score still beats the even guess it replaces.
  */
 export const MIN_PASS2_SCORE = 0.15;
+/**
+ * A line speech recognition confirmed takes the character timing at any
+ * score when the alignment puts its start within this many seconds of the
+ * confirmed one: two methods agreeing says more than the model's own
+ * confidence, which stays at 7~43% on sung lines.
+ */
+export const AGREE_SEC = 1;
+/** Below this the alignment found nothing at all, agreement or not. */
+export const MIN_AGREE_SCORE = 0.05;
 
 /** What the model is asked to spell for a line, and which character of it each timing mark is. */
 export function alignText(line: Pick<LyricLine, "words">): { text: string; marks: number[] } {
@@ -35,7 +44,7 @@ export function alignText(line: Pick<LyricLine, "words">): { text: string; marks
 export type LineAlignResult = { charTimes: number[]; score: number; pass?: 1 | 2 } | null;
 
 /** Why a line took the alignment or kept its times. */
-export type AlignOutcome = "applied" | "low" | "order" | "none" | "overlap";
+export type AlignOutcome = "applied" | "agreed" | "low" | "order" | "none" | "overlap";
 
 export interface AlignPlan {
   startTimes: number[];
@@ -58,6 +67,8 @@ export function planAlignment(
   results: readonly LineAlignResult[],
   duration: number,
   minScore = MIN_ALIGN_SCORE,
+  /** Lines speech recognition confirmed at their current start. */
+  confirmed?: ReadonlySet<number> | null,
 ): AlignPlan {
   const startTimes = lines.map((l) => l.startTime);
   const marksAt: (number[] | null)[] = lines.map(() => null);
@@ -78,21 +89,29 @@ export function planAlignment(
     }
     const { marks } = alignText(line);
     const bar = r?.pass === 2 ? Math.min(minScore, MIN_PASS2_SCORE) : minScore;
-    const ok = r && r.score >= bar && marks.length > 0 && marks.every((m) => m < r.charTimes.length);
-    const start = ok ? r.charTimes[marks[0]] : null;
+    const fits = r && marks.length > 0 && marks.every((m) => m < r.charTimes.length);
+    const first = fits ? r.charTimes[marks[0]] : null;
+    const agrees =
+      fits &&
+      first !== null &&
+      Boolean(confirmed?.has(i)) &&
+      r.score >= MIN_AGREE_SCORE &&
+      Math.abs(first - line.startTime) <= AGREE_SEC;
+    const ok = fits && (r.score >= bar || agrees);
+    const start = ok ? first : null;
     if (ok && start !== null && start > prev + 0.05 && start < duration) {
       startTimes[i] = Math.round(start * 100) / 100;
       marksAt[i] = marks.map((m) => r.charTimes[m]);
       aligned++;
-      outcomes[i] = "applied";
-    } else if (r) outcomes[i] = r.score < bar ? "low" : "order";
+      outcomes[i] = r.score >= bar ? "applied" : "agreed";
+    } else if (r) outcomes[i] = r.score < bar && !agrees ? "low" : "order";
     prev = startTimes[i];
   });
   // A line moved past the next one (which kept its time) would swap their order: undo it, until all are in order
   const main = lines.map((l, i) => i).filter((i) => !lines[i].overlap);
   for (let guard = 0; guard < main.length; guard++) {
     const k = main.findIndex((i, n) => {
-      if (outcomes[i] !== "applied") return false;
+      if (outcomes[i] !== "applied" && outcomes[i] !== "agreed") return false;
       const before = n > 0 ? startTimes[main[n - 1]] : -Infinity;
       const after = n + 1 < main.length ? startTimes[main[n + 1]] : Infinity;
       return !(startTimes[i] > before + 0.05 && startTimes[i] < after - 0.05);

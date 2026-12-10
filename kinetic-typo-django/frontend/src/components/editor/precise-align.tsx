@@ -3,7 +3,8 @@ import { formatLrcTime } from "@/lib/lyrics/parse";
 import { detectLyricsLanguage } from "@/lib/lyrics/tokenize";
 import { alignInWorker, type AlignHandle } from "@/lib/align/align-client";
 import { planAlignment } from "@/lib/align/apply";
-import { alignModelFor } from "@/lib/align/models";
+import { alignModelFor, type AlignPrecision } from "@/lib/align/models";
+import { detectAccelerator, type Accelerator } from "@/lib/sync/device";
 import { formatAlignLog } from "@/lib/align/log";
 import { alignLinesOf } from "@/lib/align/segments";
 import type { LineAlignment } from "@/lib/align/two-pass";
@@ -19,7 +20,7 @@ type Phase =
   | { kind: "decoding" }
   | { kind: "loading-model"; progress: number }
   | { kind: "aligning"; progress: number }
-  | { kind: "done"; results: (LineAlignment | null)[]; fromVocals: boolean }
+  | { kind: "done"; results: (LineAlignment | null)[]; fromVocals: boolean; fellBack: boolean }
   | { kind: "error"; message: string };
 
 /**
@@ -34,6 +35,17 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
   const applyAlignment = useProjectStore((s) => s.applyAlignment);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const jobRef = useRef<AlignHandle | null>(null);
+  const [precision, setPrecision] = useState<AlignPrecision>("int8");
+  const [accelerator, setAccelerator] = useState<Accelerator | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void detectAccelerator().then((acc) => {
+      if (alive) setAccelerator(acc);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const model = useMemo(
     () => alignModelFor(detectLyricsLanguage(lines.map((l) => l.cleanText).join("\n"))),
     [lines],
@@ -67,7 +79,12 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
       setPhase({ kind: "decoding" });
       // The worker takes the samples it is sent, so the kept vocals are copied
       const pcm = vocals ? vocals.slice() : await decodeForWhisper(audio.objectUrl);
-      const job = alignInWorker(pcm, model.language, targets, project.duration, {
+      let fellBack = false;
+      const usePrecision: AlignPrecision = model.gpuFile && accelerator === "webgpu" ? precision : "int8";
+      const job = alignInWorker(pcm, model.language, usePrecision, targets, project.duration, {
+        onFallback: () => {
+          fellBack = true;
+        },
         onStatus: (s) =>
           setPhase(
             s === "loading-model"
@@ -82,7 +99,7 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
       jobRef.current = null;
       const results: (LineAlignment | null)[] = project.lines.map(() => null);
       for (const r of found) if (r) results[r.lineIdx] = r;
-      setPhase({ kind: "done", results, fromVocals: Boolean(vocals) });
+      setPhase({ kind: "done", results, fromVocals: Boolean(vocals), fellBack });
     } catch (err) {
       jobRef.current = null;
       const message = err instanceof Error ? err.message : String(err);
@@ -103,8 +120,8 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
 
   const done = phase.kind === "done" ? phase : null;
   const plan = useMemo(
-    () => (done ? planAlignment(lines, done.results, duration) : null),
-    [done, lines, duration],
+    () => (done ? planAlignment(lines, done.results, duration, undefined, confirmed) : null),
+    [done, lines, duration, confirmed],
   );
 
   if (!model) return null;
@@ -122,6 +139,45 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
           보내지 않습니다.
         </Tip>
       </p>
+      {model.gpuFile && (
+        <div role="radiogroup" aria-label="정렬 모델 정밀도" className="grid grid-cols-2 gap-1">
+          {(
+            [
+              { id: "int8", label: "가볍게 (CPU)", note: `${model.sizeMb}MB · 어디서나 동작` },
+              {
+                id: "fp16",
+                label: "정밀하게 (GPU)",
+                note: `${model.gpuSizeMb}MB · 압축 안 한 반정밀도, GPU 전용`,
+              },
+            ] as const
+          ).map((o) => {
+            const off = busy || (o.id === "fp16" && accelerator !== "webgpu");
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={precision === o.id}
+                disabled={off}
+                title={
+                  o.id === "fp16" && accelerator !== "webgpu"
+                    ? "GPU(WebGPU)가 있어야 쓸 수 있습니다"
+                    : undefined
+                }
+                onClick={() => setPrecision(o.id)}
+                className={`rounded-md border px-2 py-1.5 text-left disabled:opacity-40 ${
+                  precision === o.id
+                    ? "border-tide-500 bg-tide-600/15 text-zinc-100"
+                    : "border-zinc-800 text-zinc-400 hover:border-zinc-600"
+                }`}
+              >
+                <span className="block text-xs font-semibold">{o.label}</span>
+                <span className="block text-[11px] text-zinc-400">{o.note}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -154,10 +210,12 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
         <div className="space-y-2">
           <p className="text-zinc-300">
             <span className="font-semibold text-emerald-300">{plan.aligned}줄</span>을 글자 단위로 맞췄습니다
-            {done.fromVocals ? " (분리된 보컬)" : " (원곡)"}. 평균 확신도{" "}
+            {done.fromVocals ? " (분리된 보컬)" : " (원곡)"}
+            {done.fellBack && ", GPU 모델을 못 켜서 CPU 모델로 정렬"}. 평균 확신도{" "}
             <span className="font-semibold text-tide-200">{Math.round(plan.meanScore * 100)}%</span>. 확신이
             낮거나 앞뒤 줄과 순서가 꼬이는 줄은 지금 시간을 그대로 둡니다. 기준점(음성 인식에서 확인된 줄,
-            없으면 확신이 높은 줄) 사이의 나머지 줄은 한 번 더 함께 정렬했습니다(2차).
+            없으면 확신이 높은 줄) 사이의 나머지 줄은 한 번 더 함께 정렬했습니다(2차). 음성 인식에서 확인된
+            줄은 시작이 1초 안에서 맞으면 확신도와 상관없이 글자 타이밍을 넣습니다.
           </p>
           <ol className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-800 p-2">
             {lines.map((line, i) => {

@@ -10,6 +10,7 @@ const clock = (sec: number): string => {
 
 const OUTCOME: Record<AlignPlan["outcomes"][number], string> = {
   applied: "적용",
+  agreed: "적용(음성 인식과 1초 안에서 일치)",
   low: `확신 낮음(1차 ${Math.round(MIN_ALIGN_SCORE * 100)}%, 2차 ${Math.round(MIN_PASS2_SCORE * 100)}% 미만)`,
   order: "앞뒤 줄과 순서가 꼬임",
   none: "글자를 못 찾음",
@@ -32,7 +33,10 @@ export function formatAlignLog(
         : r.pass === 1
           ? `1차 ${Math.round(r.score * 100)}%`
           : `2차(${clock(r.from)}~${clock(r.to)}, ${r.together}줄 함께) ${Math.round(r.score * 100)}%`;
-      const moved = plan.outcomes[i] === "applied" ? ` → ${clock(plan.startTimes[i])}` : "";
+      const moved =
+        plan.outcomes[i] === "applied" || plan.outcomes[i] === "agreed"
+          ? ` → ${clock(plan.startTimes[i])}`
+          : "";
       const anchor = confirmed?.has(i) ? " | 기준점(음성 인식 확인)" : "";
       return `${clock(line.startTime)}${moved} | ${how} | ${OUTCOME[plan.outcomes[i]]}${anchor} | ${line.cleanText}`;
     })
