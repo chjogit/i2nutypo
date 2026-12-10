@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignLines, pickAnchors, type EmitFn, type LineAlignment } from "../two-pass";
+import { alignLines, anchorBounds, pickAnchors, type EmitFn, type LineAlignment } from "../two-pass";
 import { FRAME_SEC } from "../ctc-align";
 
 const vocab = new Map([
@@ -73,12 +73,57 @@ describe("pickAnchors", () => {
     together: 1,
   });
   it("keeps sure lines in time order", () => {
-    expect(pickAnchors([r(0.9, 5), r(0.3, 10), r(0.9, 4), r(0.9, 12), null])).toEqual([
+    expect(pickAnchors([r(0.9, 5), r(0.2, 10), r(0.9, 4), r(0.9, 12), null])).toEqual([
       true,
       false,
       false,
       true,
       false,
     ]);
+  });
+});
+
+describe("alignLines with no sure line", () => {
+  it("aligns the whole song in pass 2 when every line starts far off", async () => {
+    const lines = [
+      { lineIdx: 0, text: "가나다", start: 60 },
+      { lineIdx: 1, text: "라마", start: 70 },
+      { lineIdx: 2, text: "바사아", start: 80 },
+    ];
+    const out = await alignLines(lines, 200, vocab, 0, fakeSong(sung));
+    expect(out.map((r) => r?.pass)).toEqual([2, 2, 2]);
+    expect(out[0]!.together).toBe(3);
+    expect(out.map((r) => Math.round(r!.charTimes[0]))).toEqual([5, 20, 30]);
+  });
+});
+
+describe("anchors from speech recognition", () => {
+  it("aligns only the unconfirmed lines in pass 2, between the confirmed ones", async () => {
+    const lines = [
+      { lineIdx: 0, text: "가나다", start: 5, sure: true },
+      { lineIdx: 1, text: "라마", start: 26, sure: false },
+      { lineIdx: 2, text: "바사아", start: 30, sure: true },
+    ];
+    const out = await alignLines(lines, 40, vocab, 0, fakeSong(sung));
+    expect(out.map((r) => r?.pass)).toEqual([1, 2, 1]);
+    expect(out[1]!.charTimes[0]).toBeCloseTo(20, 1);
+  });
+
+  it("bounds a confirmed line by its own alignment, or by a guess when that went astray", () => {
+    const line = { lineIdx: 0, text: "가나 다", start: 10, sure: true };
+    const near: LineAlignment = {
+      lineIdx: 0,
+      charTimes: [10.5, 11, 11.5],
+      endSec: 12,
+      score: 0.2,
+      pass: 1,
+      from: 0,
+      to: 0,
+      together: 1,
+    };
+    expect(anchorBounds(line, near, 20)).toEqual([10.5, 12]);
+    const far = { ...near, charTimes: [15, 15.5, 16] };
+    expect(anchorBounds(line, far, 20)).toEqual([10, 10.75]);
+    expect(anchorBounds(line, null, 10.5)).toEqual([10, 10.5]);
   });
 });

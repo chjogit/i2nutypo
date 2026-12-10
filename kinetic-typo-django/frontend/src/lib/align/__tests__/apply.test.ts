@@ -59,6 +59,19 @@ describe("planAlignment", () => {
     expect(plan.outcomes[1]).toBe("order");
   });
 
+  it("takes a pass 2 line at a lower score than a pass 1 line", () => {
+    const at = [10.4, 10.9, 11.2, 11.6];
+    expect(planAlignment(lines, [{ charTimes: at, score: 0.2 }, null, null, null], 60).outcomes[0]).toBe(
+      "low",
+    );
+    expect(
+      planAlignment(lines, [{ charTimes: at, score: 0.2, pass: 2 }, null, null, null], 60).outcomes[0],
+    ).toBe("applied");
+    expect(
+      planAlignment(lines, [{ charTimes: at, score: 0.1, pass: 2 }, null, null, null], 60).outcomes[0],
+    ).toBe("low");
+  });
+
   it("refuses a start that would pass the next line", () => {
     const results = [{ charTimes: [16, 16.2, 16.5, 16.8], score: 0.9 }, null, null, null];
     const plan = planAlignment(lines, results, 60);

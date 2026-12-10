@@ -5,8 +5,17 @@ import { sanitizeTiming } from "@/lib/lyrics/line-options";
 // Turns forced-alignment results into new line starts and per-character
 // detail timing (";t=" shares), the same form the detail timeline writes.
 
-/** Below this mean peak character probability a line's alignment is not trusted and the line keeps its times. */
-export const MIN_ALIGN_SCORE = 0.35;
+/**
+ * Below this mean peak character probability a line's own (pass 1)
+ * alignment is not trusted and the line keeps its times. Sung lines that are
+ * right measured 30~42% with the Korean model on one song, wrong ones 0~25%.
+ */
+export const MIN_ALIGN_SCORE = 0.3;
+/**
+ * The bar for a line placed in pass 2, between sure lines: it can only land
+ * between them, so a lower score still beats the even guess it replaces.
+ */
+export const MIN_PASS2_SCORE = 0.15;
 
 /** What the model is asked to spell for a line, and which character of it each timing mark is. */
 export function alignText(line: Pick<LyricLine, "words">): { text: string; marks: number[] } {
@@ -23,7 +32,7 @@ export function alignText(line: Pick<LyricLine, "words">): { text: string; marks
 }
 
 /** Per line: each character's start in song seconds (null where the line was not aligned) and how sure. */
-export type LineAlignResult = { charTimes: number[]; score: number } | null;
+export type LineAlignResult = { charTimes: number[]; score: number; pass?: 1 | 2 } | null;
 
 /** Why a line took the alignment or kept its times. */
 export type AlignOutcome = "applied" | "low" | "order" | "none" | "overlap";
@@ -68,14 +77,15 @@ export function planAlignment(
       return;
     }
     const { marks } = alignText(line);
-    const ok = r && r.score >= minScore && marks.length > 0 && marks.every((m) => m < r.charTimes.length);
+    const bar = r?.pass === 2 ? Math.min(minScore, MIN_PASS2_SCORE) : minScore;
+    const ok = r && r.score >= bar && marks.length > 0 && marks.every((m) => m < r.charTimes.length);
     const start = ok ? r.charTimes[marks[0]] : null;
     if (ok && start !== null && start > prev + 0.05 && start < duration) {
       startTimes[i] = Math.round(start * 100) / 100;
       marksAt[i] = marks.map((m) => r.charTimes[m]);
       aligned++;
       outcomes[i] = "applied";
-    } else if (r) outcomes[i] = r.score < minScore ? "low" : "order";
+    } else if (r) outcomes[i] = r.score < bar ? "low" : "order";
     prev = startTimes[i];
   });
   // A line moved past the next one (which kept its time) would swap their order: undo it, until all are in order

@@ -21,6 +21,7 @@ import {
 } from "@/lib/sync/whisper-protocol";
 import { useEngineStore } from "@/store/engine-store";
 import { useProjectStore } from "@/store/project-store";
+import { lyricsKeyOf, useSyncResultStore } from "@/store/sync-result-store";
 import { LocalEnginePanel } from "./local-engine-panel";
 import { PreciseAlign } from "./precise-align";
 import { Tip } from "@/components/ui/tip";
@@ -481,7 +482,15 @@ export function SyncPanel() {
               <button
                 type="button"
                 onClick={() => {
-                  if (result) applyLineTimes(result.startTimes);
+                  if (result) {
+                    applyLineTimes(result.startTimes);
+                    if (audio.kind === "upload")
+                      useSyncResultStore.getState().setConfirmed(
+                        audio.objectUrl,
+                        lyricsKeyOf(lines),
+                        result.alignments.filter((a) => a.time !== null).map((a) => a.lineIdx),
+                      );
+                  }
                   setPhase({ kind: "idle" });
                 }}
                 className="rounded-md bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
