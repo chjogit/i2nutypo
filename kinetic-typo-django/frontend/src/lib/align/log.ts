@@ -21,6 +21,8 @@ export function formatAlignLog(
   lines: readonly Pick<LyricLine, "startTime" | "cleanText">[],
   results: readonly (LineAlignment | null)[],
   plan: Pick<AlignPlan, "startTimes" | "outcomes">,
+  /** Lines speech recognition confirmed, which anchored pass 2. */
+  confirmed?: ReadonlySet<number> | null,
 ): string {
   return lines
     .map((line, i) => {
@@ -31,7 +33,8 @@ export function formatAlignLog(
           ? `1차 ${Math.round(r.score * 100)}%`
           : `2차(${clock(r.from)}~${clock(r.to)}, ${r.together}줄 함께) ${Math.round(r.score * 100)}%`;
       const moved = plan.outcomes[i] === "applied" ? ` → ${clock(plan.startTimes[i])}` : "";
-      return `${clock(line.startTime)}${moved} | ${how} | ${OUTCOME[plan.outcomes[i]]} | ${line.cleanText}`;
+      const anchor = confirmed?.has(i) ? " | 기준점(음성 인식 확인)" : "";
+      return `${clock(line.startTime)}${moved} | ${how} | ${OUTCOME[plan.outcomes[i]]}${anchor} | ${line.cleanText}`;
     })
     .join("\n");
 }

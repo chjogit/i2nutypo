@@ -2,8 +2,9 @@ import { charStartTimes, forcedAlign, tokenizeForVocab } from "./ctc-align";
 
 // Two passes over the lyrics, the way WhisperX aligns a transcript:
 // 1. each line on its own, around where it is now;
-// 2. the lines pass 1 was not sure of, together, between the sure lines
-//    around them (anchors). Alignment only places known text, so a stretch
+// 2. the other lines, together, between the sure lines around them
+//    (anchors): the lines speech recognition confirmed when that is known,
+//    else the lines pass 1 was sure of. Alignment only places known text, so a stretch
 //    the recognizer filled with credits or "음 음 음" gets its lines back.
 
 /** A line to align: its text as the model spells it, and where it starts now. */
@@ -11,6 +12,8 @@ export interface AlignLine {
   lineIdx: number;
   text: string;
   start: number;
+  /** Speech recognition already confirmed this start (90%+ of its sounds heard there): it anchors pass 2. */
+  sure?: boolean;
 }
 
 /** Frame log-probabilities for a stretch of the song. */
@@ -123,6 +126,16 @@ export function pickAnchors(results: readonly (LineAlignment | null)[]): boolean
 }
 
 /**
+ * Where an anchor line is sung: its pass 1 alignment when that stayed near
+ * the line's start, else from its start for about a quarter second a character.
+ */
+export function anchorBounds(line: AlignLine, r: LineAlignment | null, nextStart: number): [number, number] {
+  if (r && Math.abs(r.charTimes[0] - line.start) <= PAD_BEFORE) return [r.charTimes[0], r.endSec];
+  const guess = line.start + 0.25 * Array.from(line.text.replace(/\s/g, "")).length;
+  return [line.start, Math.max(line.start, Math.min(guess, nextStart))];
+}
+
+/**
  * Both passes. Lines are the main (non-overlapping) lines in order. Returns
  * one result per line, the better of the two passes.
  */
@@ -141,7 +154,14 @@ export async function alignLines(
     results.push(r);
     onProgress?.(((i + 1) / lines.length) * 0.6);
   }
-  const anchors = pickAnchors(results);
+  // Lines speech recognition confirmed anchor pass 2 when known; otherwise the sure pass 1 lines do
+  const known = lines.some((l) => l.sure !== undefined);
+  const anchors = known ? lines.map((l) => Boolean(l.sure)) : pickAnchors(results);
+  const bounds = lines.map((l, i): [number, number] => {
+    const r = results[i];
+    if (known) return anchorBounds(l, r, lines[i + 1]?.start ?? duration);
+    return r ? [r.charTimes[0], r.endSec] : [l.start, l.start];
+  });
   // Runs of lines between anchors
   const runs: [number, number][] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -151,10 +171,8 @@ export async function alignLines(
     runs.push([a, i]);
   }
   for (const [k, [a, b]] of runs.entries()) {
-    const prev = a > 0 ? results[a - 1] : null;
-    const next = b + 1 < lines.length ? results[b + 1] : null;
-    const from = prev ? prev.endSec : 0;
-    const to = next ? next.charTimes[0] : duration;
+    const from = a > 0 ? bounds[a - 1][1] : 0;
+    const to = b + 1 < lines.length ? bounds[b + 1][0] : duration;
     if (to - from <= MAX_GAP_SEC && to - from > 0.3 * (b - a + 1)) {
       const found = await alignStretch(lines.slice(a, b + 1), from, to, vocab, blank, emit, 2);
       found.forEach((r, j) => {

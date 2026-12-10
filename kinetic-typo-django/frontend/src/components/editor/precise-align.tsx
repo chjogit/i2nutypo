@@ -9,6 +9,7 @@ import { alignLinesOf } from "@/lib/align/segments";
 import type { LineAlignment } from "@/lib/align/two-pass";
 import { decodeForWhisper } from "@/lib/sync/whisper-client";
 import { useProjectStore } from "@/store/project-store";
+import { confirmedLinesFor, lyricsKeyOf, useSyncResultStore } from "@/store/sync-result-store";
 import { Tip } from "@/components/ui/tip";
 import { ProgressTrack } from "@/components/ui/progress-track";
 import { toast } from "@/components/ui/toast";
@@ -45,12 +46,22 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
   }, [objectUrl]);
   useEffect(() => () => jobRef.current?.cancel(), []);
 
+  // Lines speech recognition confirmed, for this song and these lyrics
+  const syncResult = useSyncResultStore();
+  const confirmed =
+    objectUrl && syncResult.objectUrl === objectUrl && syncResult.lyricsKey === lyricsKeyOf(lines)
+      ? syncResult.confirmed
+      : null;
+
   const busy = phase.kind === "decoding" || phase.kind === "loading-model" || phase.kind === "aligning";
 
   const run = async () => {
     if (audio.kind !== "upload" || !model || busy) return;
     const project = useProjectStore.getState();
-    const targets = alignLinesOf(project.lines);
+    const confirmed = confirmedLinesFor(audio.objectUrl, project.lines);
+    const targets = alignLinesOf(project.lines).map((t) =>
+      confirmed ? { ...t, sure: confirmed.has(t.lineIdx) } : t,
+    );
     if (targets.length === 0) return;
     try {
       setPhase({ kind: "decoding" });
@@ -130,7 +141,8 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
           </button>
         )}
         <span className="text-zinc-400" role="status">
-          {phase.kind === "idle" && (vocals ? "분리된 보컬로 정렬" : "원곡으로 정렬")}
+          {phase.kind === "idle" &&
+            `${vocals ? "분리된 보컬로" : "원곡으로"} 정렬${confirmed ? ` · 음성 인식 확인 ${confirmed.size}줄 기준` : ""}`}
           {phase.kind === "decoding" && "음원 읽는 중…"}
           {phase.kind === "loading-model" && `정렬 모델 준비 중… ${Math.round(phase.progress * 100)}%`}
           {phase.kind === "aligning" && `정렬 중… ${Math.round(phase.progress * 100)}%`}
@@ -144,8 +156,8 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
             <span className="font-semibold text-emerald-300">{plan.aligned}줄</span>을 글자 단위로 맞췄습니다
             {done.fromVocals ? " (분리된 보컬)" : " (원곡)"}. 평균 확신도{" "}
             <span className="font-semibold text-tide-200">{Math.round(plan.meanScore * 100)}%</span>. 확신이
-            낮거나 앞뒤 줄과 순서가 꼬이는 줄은 지금 시간을 그대로 둡니다. 확신이 높은 줄 사이의 줄들은 한 번
-            더 함께 정렬했습니다(2차).
+            낮거나 앞뒤 줄과 순서가 꼬이는 줄은 지금 시간을 그대로 둡니다. 기준점(음성 인식에서 확인된 줄,
+            없으면 확신이 높은 줄) 사이의 나머지 줄은 한 번 더 함께 정렬했습니다(2차).
           </p>
           <ol className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-800 p-2">
             {lines.map((line, i) => {
@@ -170,7 +182,7 @@ export function PreciseAlign({ vocals, disabled }: { vocals: Float32Array | null
           <details>
             <summary className="cursor-pointer text-zinc-400">줄별 정렬 기록 (문제 확인용)</summary>
             <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap font-mono text-xs text-zinc-400">
-              {formatAlignLog(lines, done.results, plan)}
+              {formatAlignLog(lines, done.results, plan, confirmed)}
             </pre>
           </details>
           <div className="flex items-center gap-2">
