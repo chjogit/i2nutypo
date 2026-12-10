@@ -73,12 +73,26 @@ describe("pickAnchors", () => {
     together: 1,
   });
   it("keeps sure lines in time order", () => {
-    expect(pickAnchors([r(0.9, 5), r(0.3, 10), r(0.9, 4), r(0.9, 12), null])).toEqual([
+    expect(pickAnchors([r(0.9, 5), r(0.2, 10), r(0.9, 4), r(0.9, 12), null])).toEqual([
       true,
       false,
       false,
       true,
       false,
     ]);
+  });
+});
+
+describe("alignLines with no sure line", () => {
+  it("aligns the whole song in pass 2 when every line starts far off", async () => {
+    const lines = [
+      { lineIdx: 0, text: "가나다", start: 60 },
+      { lineIdx: 1, text: "라마", start: 70 },
+      { lineIdx: 2, text: "바사아", start: 80 },
+    ];
+    const out = await alignLines(lines, 200, vocab, 0, fakeSong(sung));
+    expect(out.map((r) => r?.pass)).toEqual([2, 2, 2]);
+    expect(out[0]!.together).toBe(3);
+    expect(out.map((r) => Math.round(r!.charTimes[0]))).toEqual([5, 20, 30]);
   });
 });

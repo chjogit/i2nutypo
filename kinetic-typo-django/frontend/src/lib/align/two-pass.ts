@@ -46,10 +46,10 @@ export const PAD_BEFORE = 1.5;
 export const PAD_AFTER = 0.5;
 /** Longest stretch for one line in pass 1; a held last note past it is cut. */
 export const MAX_SEGMENT_SEC = 20;
-/** Pass 1 lines this sure (and in order) hold their place in pass 2. */
-export const ANCHOR_SCORE = 0.6;
-/** Longest stretch pass 2 aligns at once. */
-export const MAX_GAP_SEC = 120;
+/** Pass 1 lines this sure (and in order) hold their place in pass 2; sung lines rarely pass 45%. */
+export const ANCHOR_SCORE = 0.3;
+/** Longest stretch pass 2 aligns at once (a whole late half of a song with no sure line). */
+export const MAX_GAP_SEC = 240;
 
 /** Aligns several lines' text in one stretch; per line, or null where none of its characters were found. */
 export async function alignStretch(
