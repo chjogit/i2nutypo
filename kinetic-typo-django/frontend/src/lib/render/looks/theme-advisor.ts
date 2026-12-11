@@ -403,6 +403,38 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     ],
   },
   {
+    id: "mono_grid",
+    bpmRange: [80, 140, 108],
+    energy: 0.5,
+    keywords: [
+      {
+        pattern:
+          /흑백|하얀|흰|검은|까만|모던|미니멀|단순|정리|선|여백|조용히|담담|건조|차분|빈방|白黒|白い|黒い|モダン|シンプル|余白|静か|淡々|monochrome|black|white|modern|minimal|simple|clean|space|quiet|plain/gi,
+        weight: 3.2,
+        tag: "모던·흑백",
+      },
+      {
+        pattern: /도시|아침|커피|일상|출근|창문|都会|朝|日常|窓|city|morning|coffee|daily|window/gi,
+        weight: 1.3,
+        tag: "담백한 일상",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "mono_grid",
+        condition: "default",
+        note: "흰 종이와 검은 글자만, 격자선과 반전 면",
+      },
+      {
+        mixLooks: ["manga_panel"],
+        lyricLook: "mono_grid",
+        condition: "high-energy",
+        note: "흑백 반전 면 위로 만화 집중선",
+      },
+    ],
+  },
+  {
     id: "pop_cutout",
     bpmRange: [110, 185, 138],
     energy: 0.78,

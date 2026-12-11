@@ -435,6 +435,19 @@ export const THEME_EXTRAS: Partial<Record<ThemedPresetId, ThemeExtras>> = {
       drawJellyfish(f, amt(f, "jelly"), f.style.secondaryColor);
     },
   },
+  mono_grid: {
+    back: (f) => drawGiantWord(f, amt(f, "giant"), f.style.textColor, { outline: true }),
+    front: (f) =>
+      drawMarquee(f, amt(f, "marquee"), {
+        y: 0.9,
+        band: f.style.textColor,
+        ink: f.style.bgColor,
+        angle: 0,
+        font: f.style.mainFont,
+        speed: 0.8,
+      }),
+    lyrics: (f, draw) => blockShadow(f, amt(f, "shadow"), withAlpha(f.style.secondaryColor, 0.6), draw),
+  },
   neon_sign: {
     back: (f) => {
       drawNeonSigns(f);

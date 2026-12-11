@@ -23,6 +23,7 @@ import { rainWindow } from "./rain-window";
 import { mangaPanel } from "./manga-panel";
 import { deepSea } from "./deep-sea";
 import { neonSign } from "./neon-sign";
+import { monoGrid } from "./mono-grid";
 import { drawOverlapLines } from "./overlap-layer";
 import { albumJacket } from "./album-jacket";
 import { chatRoom } from "./chat-room";
@@ -87,6 +88,7 @@ const RENDERERS: Record<Exclude<LookPresetId, "classic">, LookRenderer> = {
   manga_panel: mangaPanel,
   deep_sea: deepSea,
   neon_sign: neonSign,
+  mono_grid: monoGrid,
   chat_room: chatRoom,
   social_feed: socialFeed,
   desktop_screen: desktopScreen,

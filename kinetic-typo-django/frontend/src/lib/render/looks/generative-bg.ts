@@ -54,6 +54,7 @@ const THEME_PATTERN: Record<ThemedPresetId, Exclude<BgPattern, "auto">> = {
   manga_panel: "scatter",
   deep_sea: "waves",
   neon_sign: "topo",
+  mono_grid: "steps",
   chat_room: "scatter",
   social_feed: "blobs",
   desktop_screen: "waves",

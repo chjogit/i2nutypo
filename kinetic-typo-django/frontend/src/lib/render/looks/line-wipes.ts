@@ -46,6 +46,7 @@ const WIPES: Partial<Record<ThemedPresetId, Wipe>> = {
   flat_type: blockWipe((f) => f.style.textColor, -0.35),
   pop_cutout: blockWipe((f) => f.style.accentColor, 0.25),
   mono_accent: blockWipe((f) => f.style.accentColor, -0.2),
+  mono_grid: blockWipe((f) => f.style.textColor, 0),
   manga_panel: (f, p, a) => {
     // A white panel with an ink border slides across
     const { ctx, W, H } = f;
