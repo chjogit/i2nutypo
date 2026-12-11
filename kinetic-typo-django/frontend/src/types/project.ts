@@ -148,6 +148,7 @@ export type LookPresetId =
   | "manga_panel"
   | "deep_sea"
   | "neon_sign"
+  | "mono_grid"
   | "chat_room"
   | "social_feed"
   | "desktop_screen";

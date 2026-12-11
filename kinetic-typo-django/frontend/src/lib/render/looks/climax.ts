@@ -190,6 +190,24 @@ function bubbleRush(f: LookFrame, k: number, color: string): void {
   ctx.restore();
 }
 
+/** Thin square frames that open out from the center one after another (a layout grid snapping wide). */
+function openFrames(f: LookFrame, k: number, color: string): void {
+  const { ctx, W, H } = f;
+  const s = minSide(f);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, s * 0.003);
+  for (let i = 0; i < 3; i++) {
+    const p = easeOutExpo(Math.min(1, Math.max(0, hitTime(f) - i * 0.12) / 0.8));
+    if (p <= 0) continue;
+    ctx.globalAlpha = 0.85 * k * (1 - p * 0.6);
+    const w = W * (0.15 + p * 0.85);
+    const h = H * (0.15 + p * 0.85);
+    ctx.strokeRect(W / 2 - w / 2, H / 2 - h / 2, w, h);
+  }
+  ctx.restore();
+}
+
 type Hit = (f: LookFrame, k: number) => void;
 
 const HITS: Record<ThemedPresetId, Hit> = {
@@ -253,6 +271,7 @@ const HITS: Record<ThemedPresetId, Hit> = {
     bloom(f, k * 0.6, f.style.accentColor);
     shockRing(f, k, f.style.secondaryColor, { x: 0.5, y: 0.5 }, 0.008);
   },
+  mono_grid: (f, k) => openFrames(f, k, f.style.textColor),
   chat_room: (f, k) => bloom(f, k * 0.5, f.style.accentColor, { x: 0.5, y: 0.8 }, 0.7),
   social_feed: (f, k) => {
     bloom(f, k * 0.5, f.style.accentColor, { x: 0.5, y: 0.45 }, 0.7);

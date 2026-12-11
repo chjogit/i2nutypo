@@ -35,6 +35,8 @@ export const THEME_CONTRAST_DEFAULTS: Record<Exclude<LookPresetId, "classic">, T
   manga_panel: OFF,
   deep_sea: OUTLINE,
   neon_sign: OUTLINE,
+  // Black type on white paper; a dark photo behind it gets the type shifted
+  mono_grid: COLOR,
   // Lyrics sit on their own bubbles, photo shade and windows
   chat_room: OFF,
   // The line sits on the photo: an edge keeps it readable over any picture

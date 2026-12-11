@@ -21,6 +21,7 @@ export interface LookPreset {
 
 const GOTHIC = "'Noto Sans JP', 'Noto Sans KR', sans-serif";
 const HEAVY = "'Dela Gothic One', 'Black Han Sans', 'Noto Sans JP', sans-serif";
+const MODERN = "'Pretendard', 'Inter', 'Noto Sans KR', 'Noto Sans JP', sans-serif";
 const MINCHO = "'Shippori Mincho', 'Nanum Myeongjo', serif";
 
 export const LOOK_PRESETS: readonly LookPreset[] = [
@@ -302,6 +303,20 @@ export const LOOK_PRESETS: readonly LookPreset[] = [
       secondaryColor: "#3ef0ff",
       mainFont: GOTHIC,
       accentFont: GOTHIC,
+    },
+  },
+  {
+    id: "mono_grid",
+    emoji: "◧",
+    label: "모던 흑백 그리드",
+    description: "흰 종이에 검은 글자만, 가는 격자선과 줄 번호, 줄마다 자리를 옮기는 흑백 반전 면",
+    palette: {
+      bgColor: "#f4f4f1",
+      textColor: "#111111",
+      accentColor: "#000000",
+      secondaryColor: "#8c8c88",
+      mainFont: MODERN,
+      accentFont: MODERN,
     },
   },
   {
@@ -844,6 +859,28 @@ export const LOOK_ELEMENTS: Record<ThemedPresetId, readonly LookElementDef[]> = 
     xt(dc("rain", "네온 빗줄기", 0.4, false)),
     xt(dc("reflect", "젖은 바닥 반사", 0.5)),
     xt(ov("sparks", "전기 불꽃", 0.4, false)),
+    xt(ov("opening", "오프닝 · 엔딩 제목 카드", 0.8)),
+    xt(dc("climax", "! 줄 강조 연출", 0.6)),
+    xt(ly("accent", "강조 단어 표시", 0.7)),
+    xt(ly("interlude", "간주 표시·카운트다운", 0.7)),
+    xt(dc("beat", "비트에 맞춰 빛남", 0.5, false)),
+    xt(dc("pattern", "생성 배경 무늬", 0.7, false)),
+    xt(dc("keywords", "가사 단어에 맞춘 그림", 0.6)),
+    xt(ov("wipe", "줄 바뀔 때 전환", 0.6, false)),
+  ],
+  mono_grid: [
+    xt(sc("scenery", "기본 도형 (그림 없을 때)", 0.8)),
+    sc("paper", "흑백 사진 · 밝은 종이", 0.8),
+    dc("grid", "가는 격자선", 0.5),
+    mv(dc("index", "줄 번호 · 시간 표기", 0.7)),
+    dc("rule", "줄 진행 굵은 선", 0.7),
+    ov("invert", "흑백 반전 면", 0.6),
+    ly("slide", "옆에서 밀려오기", 0.6),
+    ov("grain", "종이 그레인", 0.3),
+    xt(dc("crop", "재단선 표시", 0.6)),
+    xt(dc("giant", "거대 외곽선 단어", 0.5, false)),
+    xt(ov("marquee", "흐르는 가사 띠", 0.6, false)),
+    xt(ly("shadow", "회색 그림자", 0.4, false)),
     xt(ov("opening", "오프닝 · 엔딩 제목 카드", 0.8)),
     xt(dc("climax", "! 줄 강조 연출", 0.6)),
     xt(ly("accent", "강조 단어 표시", 0.7)),

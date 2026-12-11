@@ -22,7 +22,8 @@ export type CardKind =
   | "float"
   | "vertical"
   | "balloon"
-  | "neon";
+  | "neon"
+  | "grid";
 
 /** How each theme shows its title card (album jacket has its own title column). */
 export const CARD_KIND: Record<Exclude<ThemedPresetId, "album_jacket">, CardKind> = {
@@ -45,6 +46,7 @@ export const CARD_KIND: Record<Exclude<ThemedPresetId, "album_jacket">, CardKind
   manga_panel: "balloon",
   deep_sea: "float",
   neon_sign: "neon",
+  mono_grid: "grid",
   chat_room: "label",
   social_feed: "sticker",
   desktop_screen: "terminal",
@@ -399,6 +401,28 @@ export function drawTitleCard(f: LookFrame, kind: CardKind): void {
         fitFont(ctx, sub, 500, style.accentFont, size * 0.32, maxW);
         ctx.fillStyle = style.secondaryColor;
         ctx.fillText(sub, cx, cy + size * 1.2);
+      }
+      break;
+    }
+    case "grid": {
+      // Set flush left on the grid: the title, a hairline drawn out under it, the credit small below
+      const left = W * 0.1;
+      const size = fitFont(ctx, main, 800, style.mainFont, big * 1.1, W * 0.8);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = style.textColor;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, cy - size * 1.2, W, size * 1.45);
+      ctx.clip();
+      ctx.fillText(main, left, cy + size * 0.2 + (1 - e) * size * 1.1);
+      ctx.restore();
+      ctx.fillRect(left, cy + size * 0.45, (W - left * 2) * e, Math.max(1, s * 0.003));
+      if (sub) {
+        fitFont(ctx, sub, 500, style.accentFont, size * 0.26, W * 0.8);
+        ctx.textBaseline = "top";
+        ctx.fillStyle = style.secondaryColor;
+        ctx.fillText(sub, left, cy + size * 0.65);
       }
       break;
     }

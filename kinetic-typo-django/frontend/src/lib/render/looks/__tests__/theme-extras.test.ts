@@ -99,6 +99,7 @@ const EXTRA_IDS: Record<string, string[]> = {
   manga_panel: ["streaks", "bursts", "sfx"],
   deep_sea: ["marine", "fish", "jelly"],
   neon_sign: ["signs", "rain", "sparks"],
+  mono_grid: ["crop", "giant", "marquee", "shadow"],
   // The screen themes carry only the shared hit and pattern extras
   chat_room: [],
   social_feed: [],

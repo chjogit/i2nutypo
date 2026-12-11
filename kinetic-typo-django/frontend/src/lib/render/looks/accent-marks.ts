@@ -187,6 +187,28 @@ const drops =
     ctx.restore();
   };
 
+/**
+ * A block that runs across the text and turns it inside out (black for white), then runs off the
+ * other side. Always fully opaque: a half-strength inversion would leave muddy grey.
+ */
+const invertSweep: Mark = (f, b, p, k) => {
+  // Over another theme's colored picture an inversion would shift its colors: mark with a plain underline there
+  if (f.style.lookPreset !== "mono_grid") return underline((g) => g.style.textColor, 0)(f, b, p, k);
+  const { ctx } = f;
+  const s = minSide(f);
+  const pad = s * 0.015;
+  const x0 = b.x0 - pad;
+  const full = b.x1 - b.x0 + pad * 2;
+  const from = p < 0.6 ? 0 : easeOutExpo((p - 0.6) / 0.4);
+  const to = easeOutExpo(Math.min(1, p / 0.3));
+  if (to <= from) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "difference";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x0 + full * from, b.y0 - pad, full * (to - from), b.y1 - b.y0 + pad * 2);
+  ctx.restore();
+};
+
 const accent = (f: LookFrame) => f.style.accentColor;
 const second = (f: LookFrame) => f.style.secondaryColor;
 const text = (f: LookFrame) => f.style.textColor;
@@ -212,6 +234,7 @@ const MARKS: Partial<Record<ThemedPresetId, Mark>> = {
   manga_panel: burst(() => "#111111", 22),
   deep_sea: ring(() => "#cfefff"),
   neon_sign: brackets(accent),
+  mono_grid: invertSweep,
 };
 
 /** Themes that mark accented words. */

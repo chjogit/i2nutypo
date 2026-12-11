@@ -418,6 +418,22 @@ const SCENERY: Partial<Record<ThemedPresetId, Painter>> = {
     }
     ridge(f, r, 0.9, 0.03, 2, "rgba(91,70,48,0.6)", 14);
   },
+  mono_grid: (f, r) => {
+    // Plain geometry on the paper: a large black disc cut by the frame edge, with a hairline ring
+    const { ctx, style } = f;
+    const s = minSide(f);
+    ctx.save();
+    ctx.fillStyle = withAlpha(style.textColor, 0.9);
+    ctx.beginPath();
+    ctx.arc(r.x + r.w * 0.9, r.y + r.h * 0.82, s * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = withAlpha(style.textColor, 0.5);
+    ctx.lineWidth = Math.max(1, s * 0.002);
+    ctx.beginPath();
+    ctx.arc(r.x + r.w * 0.9, r.y + r.h * 0.82, s * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  },
   neon_sign: (f, r) => skyline(f, r, 0.97, 0.25, "rgba(10,6,14,0.85)", "#ff8ad8", 790),
   ballad_hud: (f, r) => {
     mist(f, r, 0.55, "#ffffff", 0.35);
