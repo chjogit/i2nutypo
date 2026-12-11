@@ -133,11 +133,60 @@ export function estimateTempo(env: Float32Array, rate: number): number {
   return (60 * rate) / (best + Math.max(-0.5, Math.min(0.5, shift)));
 }
 
-/** Beat frames by dynamic programming (Ellis 2007). */
+/** The envelope smoothed by a Gaussian one beat wide, as librosa scores beats. */
+export function localScore(env: Float32Array, period: number): Float32Array {
+  const half = Math.max(1, Math.round(period));
+  const w = new Float64Array(2 * half + 1);
+  for (let i = -half; i <= half; i++) w[i + half] = Math.exp(-0.5 * ((i * 32) / period) ** 2);
+  const out = new Float32Array(env.length);
+  for (let t = 0; t < env.length; t++) {
+    let s = 0;
+    for (let i = -half; i <= half; i++) {
+      const v = env[t + i];
+      if (v !== undefined) s += v * w[i + half];
+    }
+    out[t] = s;
+  }
+  return out;
+}
+
+/**
+ * Drops the weak beats at the start and end, where the song is silent or only fading
+ * (librosa's trim): a beat stays once its smoothed score reaches half the RMS of all beats.
+ */
+export function trimBeats(beats: readonly number[], score: Float32Array): number[] {
+  if (beats.length < 3) return [...beats];
+  const at = beats.map((b) => score[b] ?? 0);
+  const hann = [0.25, 0.75, 1, 0.75, 0.25];
+  const smooth = at.map((_, i) => {
+    let s = 0;
+    for (let k = -2; k <= 2; k++) s += (at[i + k] ?? 0) * hann[k + 2];
+    return s;
+  });
+  const rms = Math.sqrt(smooth.reduce((a, v) => a + v * v, 0) / smooth.length);
+  const keep = 0.5 * rms;
+  let first = 0;
+  while (first < smooth.length && smooth[first] <= keep) first++;
+  let last = smooth.length - 1;
+  while (last > first && smooth[last] <= keep) last--;
+  return beats.slice(first, last + 1);
+}
+
+/** Beat frames by dynamic programming (Ellis 2007, as in librosa.beat.beat_track). */
 export function trackBeats(env: Float32Array, rate: number, bpm: number, tightness = 100): number[] {
   const period = (60 * rate) / bpm;
   const n = env.length;
   if (n === 0) return [];
+  // librosa scores on a 0..1 envelope: silence is then zero, not a negative pull
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of env) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  const unit = new Float32Array(n);
+  for (let i = 0; i < n; i++) unit[i] = max > min ? (env[i] - min) / (max - min) : 0;
+  const local = localScore(unit, period);
   const score = new Float64Array(n);
   const back = new Int32Array(n).fill(-1);
   const lo = Math.round(period / 2);
@@ -154,7 +203,7 @@ export function trackBeats(env: Float32Array, rate: number, bpm: number, tightne
         arg = tau;
       }
     }
-    score[t] = env[t] + (arg >= 0 ? best : 0);
+    score[t] = local[t] + (arg >= 0 ? best : 0);
     back[t] = arg;
   }
   // End on the best-scoring frame within the last period
@@ -165,7 +214,7 @@ export function trackBeats(env: Float32Array, rate: number, bpm: number, tightne
     beats.push(t);
     if (back[t] < 0) break;
   }
-  return beats.reverse();
+  return trimBeats(beats.reverse(), local);
 }
 
 /** Phase 0..3 whose beats have the strongest low-end onsets: where the bars start. */
