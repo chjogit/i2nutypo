@@ -44,6 +44,19 @@ describe("beat detection", () => {
     expect(onThump.length).toBeGreaterThan(bars.length * 0.8);
   });
 
+  it("leaves silence before and after the song without beats", () => {
+    const sr = 22050;
+    const music = clickTrack(120, 12, 0.25, sr);
+    const x = new Float32Array(sr * 22);
+    x.set(music, sr * 6);
+    const grid = detectBeats(x, sr);
+    expect(grid.times[0]).toBeGreaterThan(5.8);
+    expect(grid.times[grid.times.length - 1]).toBeLessThan(18.4);
+    const expected = Array.from({ length: 22 }, (_, k) => 6.25 + k * 0.5);
+    const near = expected.filter((e) => grid.times.some((t) => Math.abs(t - e) < 0.04));
+    expect(near.length).toBeGreaterThan(expected.length * 0.85);
+  });
+
   it("snaps to the nearest beat within reach", () => {
     expect(snapToBeat(1.04, [0.5, 1, 1.5], 0.1)).toBe(1);
     expect(snapToBeat(1.3, [0.5, 1, 1.5], 0.1)).toBe(1.3);
