@@ -1,4 +1,5 @@
 import { savedPart, useProjectStore } from "@/store/project-store";
+import { restoreLayers } from "./prop-files";
 
 // The song, its lyrics and their sync are shared by the beginner, basic and
 // pro pages, so changing level keeps the work in progress. They last as long
@@ -218,6 +219,8 @@ export function loadProject(): Promise<void> {
 
 async function restore(): Promise<void> {
   await useProjectStore.persist.rehydrate();
+  // Illustration layers kept from before the reload come back with the page
+  await restoreLayers();
   const meta = readMeta();
   void dropStale(meta?.id ?? null);
   try {
