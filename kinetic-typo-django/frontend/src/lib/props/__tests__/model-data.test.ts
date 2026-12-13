@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampModel, defaultModel, isModelFile, modelPose } from "../model-data";
+import { clampModel, defaultModel, isModelFile, modelAnimTime, modelPose } from "../model-data";
 
 describe("3D model layers", () => {
   it("turns at the set speed", () => {
@@ -25,6 +25,24 @@ describe("3D model layers", () => {
       float: 1,
     });
     expect(clampModel({ ...defaultModel("x"), spin: Number.NaN }).spin).toBe(0);
+  });
+
+  it("loops the file's own animation from the clip start", () => {
+    const m = defaultModel("x", 2.5);
+    expect(m.anim).toBe(true);
+    expect(m.spin).toBe(0);
+    expect(modelAnimTime(m, 1)).toBe(1);
+    expect(modelAnimTime(m, 6)).toBeCloseTo(1);
+    expect(modelAnimTime({ ...m, anim: false }, 1)).toBeNull();
+    expect(modelAnimTime(defaultModel("x"), 1)).toBeNull();
+  });
+
+  it("keeps the animation setting when clamped", () => {
+    expect(clampModel({ ...defaultModel("x", 3), anim: false })).toMatchObject({
+      animDuration: 3,
+      anim: false,
+    });
+    expect(clampModel(defaultModel("x"))).not.toHaveProperty("animDuration");
   });
 
   it("knows model files by name", () => {

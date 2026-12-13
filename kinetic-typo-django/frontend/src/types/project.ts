@@ -376,6 +376,10 @@ export interface ModelLayer {
   tilt: number;
   /** Gentle up-and-down float, 0..1. */
   float: number;
+  /** Seconds of the longest animation inside the file; 0 or missing when it has none. */
+  animDuration?: number;
+  /** Plays the file's own animations (looping from the clip start); on unless turned off. */
+  anim?: boolean;
 }
 
 /** Font families a text layer can use; all are bundled with the app. */
