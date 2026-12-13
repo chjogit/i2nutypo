@@ -107,7 +107,8 @@ export function drawOverlapLines(f: LookFrame, draw: OverlapDraw): void {
   const base = ctx.getTransform();
   const canvas = (ctx as CanvasRenderingContext2D).canvas as { width: number; height: number } | undefined;
   const cw = canvas && canvas.width > 0 ? canvas.width : Math.round(f.W * (Math.hypot(base.a, base.b) || 1));
-  const ch = canvas && canvas.height > 0 ? canvas.height : Math.round(f.H * (Math.hypot(base.c, base.d) || 1));
+  const ch =
+    canvas && canvas.height > 0 ? canvas.height : Math.round(f.H * (Math.hypot(base.c, base.d) || 1));
   const sctx = scratchContext(cw, ch);
   if (!sctx) return;
   const sc: Ctx2D = sctx;

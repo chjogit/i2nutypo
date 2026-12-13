@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 // GlassSelect — a select whose list is one body of liquid glass with its trigger: it swells out
 // of the whole button, holds on by a neck that thins and snaps, and closes by the same motion
@@ -10,32 +10,51 @@
 // kit's engine owns the material. Needs @ui-sdk/core and @ui-sdk/react.
 // Without WebGL2 it is a plain frosted list.
 
-import { Select, SelectContent, SelectItem, SelectLabel, SelectList, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
-import type { CSSProperties, ReactNode } from 'react'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectLabel,
+  SelectList,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/react/select";
+import type { CSSProperties, ReactNode } from "react";
 
-import type { GlassTempo } from './engine'
-import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from './glass-popup'
+import type { GlassTempo } from "./engine";
+import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from "./glass-popup";
 
-export type GlassSelectOption = { value: string; label: ReactNode; disabled?: boolean }
+export type GlassSelectOption = { value: string; label: ReactNode; disabled?: boolean };
 
 export type GlassSelectProps = {
-  label: ReactNode
-  options: GlassSelectOption[]
-  value?: string | null
-  defaultValue?: string | null
-  onValueChange?: (value: string | null) => void
-  placeholder?: string
-  disabled?: boolean
-  name?: string
+  label: ReactNode;
+  options: GlassSelectOption[];
+  value?: string | null;
+  defaultValue?: string | null;
+  onValueChange?: (value: string | null) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  name?: string;
   /** `quick`: it opens in 250 ms and shuts in 200 (Emil Kowalski's timings for a list that opens), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`, the time it was made with. */
-  tempo?: GlassTempo
-  className?: string
-}
+  tempo?: GlassTempo;
+  className?: string;
+};
 
-export function GlassSelect({ label, options, value, defaultValue, onValueChange, placeholder, disabled, name, tempo, className = '' }: GlassSelectProps) {
-  const popup = useGlassPopup({ matchWidth: true, tempo })
-  const controlled = value !== undefined ? { value } : {}
-  const initial = defaultValue !== undefined ? { defaultValue } : {}
+export function GlassSelect({
+  label,
+  options,
+  value,
+  defaultValue,
+  onValueChange,
+  placeholder,
+  disabled,
+  name,
+  tempo,
+  className = "",
+}: GlassSelectProps) {
+  const popup = useGlassPopup({ matchWidth: true, tempo });
+  const controlled = value !== undefined ? { value } : {};
+  const initial = defaultValue !== undefined ? { defaultValue } : {};
 
   return (
     <Select
@@ -54,7 +73,16 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
         >
           <GlassPopupAnchor popup={popup} />
           <SelectValue />
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 opacity-60">
+          <svg
+            aria-hidden
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-4 shrink-0 opacity-60"
+          >
             <path d="m6 9 6 6 6-6" />
           </svg>
         </SelectTrigger>
@@ -72,7 +100,7 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
               key={o.value}
               value={o.value}
               disabled={o.disabled}
-              style={{ '--glass-i': i } as CSSProperties}
+              style={{ "--glass-i": i } as CSSProperties}
               className="relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12"
             >
               {o.label}
@@ -81,7 +109,7 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
         </SelectList>
       </SelectContent>
     </Select>
-  )
+  );
 }
 
-export default GlassSelect
+export default GlassSelect;

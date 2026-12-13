@@ -60,6 +60,11 @@
     "license": "MIT"
   },
   {
+    "name": "lottie-web",
+    "version": "5.13.0",
+    "license": "MIT"
+  },
+  {
     "name": "mediabunny",
     "version": "1.61.3",
     "license": "MPL-2.0"

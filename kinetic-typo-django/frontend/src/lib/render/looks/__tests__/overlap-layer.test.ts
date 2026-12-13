@@ -21,11 +21,16 @@ describe("overlapping (&) line placement", () => {
   it("sits under the main line's resting box, the same whatever that line is doing now", () => {
     const own = { x0: 700, y0: 500, x1: 1220, y1: 580 };
     const anchor = { x0: 600, y0: 400, x1: 1320, y1: 520 };
-    const a = placeOverlap(own, anchor, { below: anchor.y1 + 27, above: anchor.y0 - 27 }, {
-      ...limits,
-      offsetX: 0,
-      offsetY: 0,
-    });
+    const a = placeOverlap(
+      own,
+      anchor,
+      { below: anchor.y1 + 27, above: anchor.y0 - 27 },
+      {
+        ...limits,
+        offsetX: 0,
+        offsetY: 0,
+      },
+    );
     expect(a.scale).toBeCloseTo(0.6);
     expect(a.y).toBeCloseTo(547);
     expect(a.x + (520 * a.scale) / 2).toBeCloseTo(960);
