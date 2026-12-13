@@ -30,6 +30,7 @@ import { TimeField } from "./time-field";
 import { RangeBar } from "./range-bar";
 import { usePlaybackStore } from "@/store/playback-store";
 import { useProjectStore } from "@/store/project-store";
+import { ThumbnailBox } from "./thumbnail-box";
 import { RightsNote } from "@/components/ui/rights-note";
 import { detectSections } from "@/lib/structure/sections";
 import { pickHighlight, SHORT_LENGTHS, type Highlight } from "@/lib/shorts/highlight";
@@ -713,6 +714,8 @@ export function ExportPanel() {
           <p className="text-xs text-red-400">영상을 만들지 못했습니다: {video.message}</p>
         )}
       </div>
+
+      <ThumbnailBox baseName={baseName} />
 
       {FEATURES_NOW.subtitleFiles && (
         <div className="space-y-2">

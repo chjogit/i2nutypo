@@ -40,6 +40,7 @@ import { THEME_EXTRAS } from "./theme-extras";
 import { drawThemeTitleCard } from "./title-cards";
 import { drawAccentMark, wantsAccentMark } from "./accent-marks";
 import { drawInterlude } from "./interlude";
+import { drawRoleCredits } from "./role-credits";
 import { capture } from "./pieces";
 import { keepOffCells } from "./keep-off";
 import { clamp01 } from "./noise";
@@ -157,6 +158,7 @@ export function renderLookFrame(
       if (showsKineticLyrics(f.subtitles)) drawAccentMark(lyr.f, drawLyrics(lyr.r, lyr.f, false));
       // The title card is type too, so it goes with the lyrics on the clear layer
       drawThemeTitleCard(lyr.f);
+      drawRoleCredits(lyr.f);
       drawInterlude(lyr.f);
     });
     at("front", () => {
@@ -190,6 +192,7 @@ export function renderLookFrame(
         // In the bottom-only display the line is shown in the subtitles alone
         if (showsKineticLyrics(f.subtitles)) drawAccentMark(lyr.f, drawLyrics(lyr.r, lyr.f));
         drawThemeTitleCard(lyr.f);
+        drawRoleCredits(lyr.f);
         drawInterlude(lyr.f);
       });
       at("front", () => {

@@ -45,6 +45,16 @@
     "license": "Apache-2.0"
   },
   {
+    "name": "ag-psd",
+    "version": "34.2.6",
+    "license": "MIT"
+  },
+  {
+    "name": "base64-js",
+    "version": "1.5.1",
+    "license": "MIT"
+  },
+  {
     "name": "fourier-transform",
     "version": "2.5.1",
     "license": "MIT"
@@ -98,6 +108,11 @@
     "name": "onnxruntime-web",
     "version": "1.30.0",
     "license": "MIT"
+  },
+  {
+    "name": "pako",
+    "version": "2.1.0",
+    "license": "(MIT AND Zlib)"
   },
   {
     "name": "react",

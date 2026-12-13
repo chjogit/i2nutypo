@@ -362,8 +362,47 @@ export interface PropAsset {
   lottie?: { duration: number; poster: string };
   /** Set for a 3D model (GLB / glTF): drawn by the app from its own camera, turning as set. */
   model?: ModelLayer;
+  /** Set for a layered illustration (PSD) whose parts move: head nod, blinking, talking, hair sway. */
+  puppet?: PuppetLayer;
   /** Set for a layer made in the app (text or a shape) instead of an uploaded file; objectUrl is "". */
   made?: MadeLayer;
+}
+
+/**
+ * What one part of a layered illustration does. Eyes, mouth and hair move
+ * with the head; "body" stays put; "off" is not drawn.
+ */
+export type PuppetRole =
+  | "body"
+  | "head"
+  | "eyesOpen"
+  | "eyesClosed"
+  | "mouthClosed"
+  | "mouthOpen"
+  | "hairFront"
+  | "hairBack"
+  | "off";
+
+/** One drawable part of a layered illustration, in the file's order from the bottom up. */
+export interface PuppetPart {
+  /** The layer's name in the file, with its group names ("머리/눈"). */
+  name: string;
+  role: PuppetRole;
+}
+
+/** How a layered illustration (PSD) moves; the parts are read again from the file. */
+export interface PuppetLayer {
+  /** Small still for lists and lanes (data URL). */
+  poster: string;
+  parts: PuppetPart[];
+  /** Head nod on the beat and a slow breath, 0..1. */
+  nod: number;
+  /** How often the eyes blink, 0..1 (0 never). */
+  blink: number;
+  /** Mouth moving while a lyric word is sung, 0..1 (0 still). */
+  talk: number;
+  /** Hair swaying, 0..1. */
+  sway: number;
 }
 
 /** How a 3D model layer is shown; the picture is square. */
@@ -427,6 +466,24 @@ export interface DetailSettings {
 /** Always "custom" now: every user adjustment applies. "preset" is only read from old saves and turned into "custom". */
 export type StyleMode = "preset" | "custom";
 
+/** One row of the role credits: what someone did, and their name. */
+export interface CreditRole {
+  role: string;
+  name: string;
+}
+
+/** How the role credits are laid out: rolling up, a still list, or a small block in a corner. */
+export type CreditLayout = "roll" | "list" | "corner";
+
+/** Credits by role (vocals, mix, illustration…), shown at the start or the end of the video. */
+export interface RoleCredits {
+  items: CreditRole[];
+  layout: CreditLayout;
+  at: "start" | "end";
+  /** Seconds they show, 3..30. */
+  sec: number;
+}
+
 /** Where the song credit is drawn. */
 export type CreditPlacement = "fixed" | "subtitle";
 
@@ -460,6 +517,8 @@ export interface StyleSettings {
   coverCredit: string;
   /** Where the credit line sits: "fixed" in the theme's own place (default), "subtitle" at the subtitle position. */
   creditPlacement?: CreditPlacement;
+  /** Credits by role; missing (or no named rows) draws nothing. */
+  roleCredits?: RoleCredits;
   /** Album jacket: the record slides out of the sleeve after the song starts and back in before it ends. */
   albumLp?: AlbumLpSettings;
   detail: DetailSettings;

@@ -5,6 +5,7 @@ import { resolveIllustrationImages, resolvePropLayers } from "@/lib/render/looks
 import { previewPropVideos } from "@/lib/media/prop-video";
 import { addLottieFrames } from "@/lib/media/prop-lottie";
 import { addModelFrames } from "@/lib/media/prop-model";
+import { addPuppetFrames } from "@/lib/media/prop-puppet";
 import { renderFrame, steppedTime } from "@/lib/render/render-frame";
 import { detectSections, SECTION_KINDS, type Section, type SectionKind } from "@/lib/structure/sections";
 import { formatLrcTime } from "@/lib/lyrics/parse";
@@ -151,10 +152,20 @@ function Storyboard({ sections }: { sections: readonly Section[] }) {
         images,
         props: resolvePropLayers(
           project.props,
-          addModelFrames(
-            addLottieFrames(previewPropVideos(project.props, t, false), project.props, t),
+          addPuppetFrames(
+            addModelFrames(
+              addLottieFrames(previewPropVideos(project.props, t, false), project.props, t),
+              project.props,
+              t,
+            ),
             project.props,
             t,
+            {
+              lines: project.lines,
+              beats: project.beats,
+              bpm: project.style.bpm,
+              still: project.style.noVibration,
+            },
           ),
         ),
       });

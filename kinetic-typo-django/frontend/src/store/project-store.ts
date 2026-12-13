@@ -11,6 +11,8 @@ import { NEUTRAL_BG_FILTER, sanitizeBgFilter } from "@/lib/render/bg-filter";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { BEGINNER_THEMES, FEATURES_NOW, MODE, projectStorageKey } from "@/lib/mode/mode";
 import { clampModel } from "@/lib/props/model-data";
+import { clampPuppet } from "@/lib/props/puppet-data";
+import { sanitizeRoleCredits } from "@/lib/credits/role-credits";
 import type {
   AdjustClip,
   AdjustKind,
@@ -30,6 +32,7 @@ import type {
   PropClip,
   MadeLayer,
   ModelLayer,
+  PuppetLayer,
   StyleSettings,
   SubtitleSettings,
   SyncSettings,
@@ -239,6 +242,8 @@ interface ProjectActions {
   updateMadeLayer: (id: string, made: MadeLayer, width: number, height: number) => void;
   /** Changes how a 3D model layer turns, leans and floats. */
   updateModelLayer: (id: string, model: ModelLayer) => void;
+  /** Changes how a layered (PSD) illustration moves, or a part's role. */
+  updatePuppetLayer: (id: string, puppet: PuppetLayer) => void;
   removePropClip: (id: string, clipId: string) => void;
   /** Adds a theme clip at `at` with the whole video's current themes, when that time is free; returns its id. */
   addThemeClip: (at: number) => string | null;
@@ -339,6 +344,7 @@ function restoreProject(persisted: unknown, current: ProjectStore): ProjectStore
       coverTitle: typeof p.style?.coverTitle === "string" ? p.style.coverTitle : "",
       coverCredit: typeof p.style?.coverCredit === "string" ? p.style.coverCredit : "",
       creditPlacement: sanitizeCreditPlacement(p.style?.creditPlacement),
+      roleCredits: sanitizeRoleCredits(p.style?.roleCredits),
       albumLp: sanitizeAlbumLp(p.style?.albumLp),
       detail: sanitizeDetail(p.style?.detail),
       styleMode: "custom",
@@ -724,6 +730,11 @@ export const useProjectStore = create<ProjectStore>()(
       updateModelLayer: (id, model) =>
         set((s) => ({
           props: s.props.map((p) => (p.id === id && p.model ? { ...p, model: clampModel(model) } : p)),
+        })),
+
+      updatePuppetLayer: (id, puppet) =>
+        set((s) => ({
+          props: s.props.map((p) => (p.id === id && p.puppet ? { ...p, puppet: clampPuppet(puppet) } : p)),
         })),
 
       updatePropClip: (id, clipId, patch) =>
