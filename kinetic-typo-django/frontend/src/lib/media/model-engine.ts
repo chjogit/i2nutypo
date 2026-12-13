@@ -1,5 +1,6 @@
 import {
   AmbientLight,
+  AnimationMixer,
   Box3,
   DirectionalLight,
   Group,
@@ -15,7 +16,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { ModelLayer } from "@/types/project";
 import type { LoadedImage } from "@/lib/render/looks/illustration";
-import { modelPose } from "@/lib/props/model-data";
+import { modelAnimTime, modelPose } from "@/lib/props/model-data";
 
 // The three.js part of 3D model illustrations, loaded only once a model is
 // used (see prop-model.ts). One WebGL renderer (browsers allow only a few
@@ -45,6 +46,10 @@ export interface ModelPlayer {
   pivot: Group;
   camera: PerspectiveCamera;
   canvas: HTMLCanvasElement;
+  /** Plays the file's own animations; null when it has none. */
+  mixer: AnimationMixer | null;
+  /** Seconds of the longest of them (0 without). */
+  animDuration: number;
   dispose: () => void;
 }
 
@@ -97,16 +102,37 @@ export async function createModelPlayer(url: string): Promise<ModelPlayer> {
   const canvas = document.createElement("canvas");
   canvas.width = MODEL_PX;
   canvas.height = MODEL_PX;
-  return { scene, pivot, camera, canvas, dispose: () => disposeTree(model) };
+  // The file's own animations all play together, looping on the longest
+  const clips = gltf.animations.filter((c) => c.duration > 0);
+  const mixer = clips.length ? new AnimationMixer(model) : null;
+  if (mixer) for (const c of clips) mixer.clipAction(c).play();
+  const animDuration = clips.reduce((d, c) => Math.max(d, c.duration), 0);
+  return {
+    scene,
+    pivot,
+    camera,
+    canvas,
+    mixer,
+    animDuration,
+    dispose: () => {
+      mixer?.stopAllAction();
+      mixer?.uncacheRoot(model);
+      disposeTree(model);
+    },
+  };
 }
 
 /** Draws the model at `local` seconds into its clip and returns its picture. */
 export function drawModelAt(
   p: ModelPlayer,
-  m: Pick<ModelLayer, "spin" | "tilt" | "float">,
+  m: Pick<ModelLayer, "spin" | "tilt" | "float" | "animDuration" | "anim">,
   local: number,
 ): LoadedImage {
   const pose = modelPose(m, local);
+  if (p.mixer) {
+    // Without its animation the model holds its first pose
+    p.mixer.setTime(modelAnimTime({ animDuration: p.animDuration, anim: m.anim }, local) ?? 0);
+  }
   p.pivot.rotation.set(pose.pitch, pose.yaw, 0, "XYZ");
   p.pivot.position.y = pose.lift;
   const r = sharedRenderer();
@@ -119,8 +145,8 @@ export function drawModelAt(
   return { source: p.canvas, width: MODEL_PX, height: MODEL_PX };
 }
 
-/** A still of a model for lists and lanes, turned a little so it reads as 3D. */
-export async function modelPoster(url: string, px = 96): Promise<string> {
+/** A still of a model for lists and lanes (turned a little so it reads as 3D), and how long its own animation runs. */
+export async function modelInfo(url: string, px = 96): Promise<{ poster: string; animDuration: number }> {
   const player = await createModelPlayer(url);
   try {
     // 5 turns a minute for 1 s = a 30° turn
@@ -129,7 +155,7 @@ export async function modelPoster(url: string, px = 96): Promise<string> {
     out.width = px;
     out.height = px;
     out.getContext("2d")?.drawImage(player.canvas, 0, 0, px, px);
-    return out.toDataURL("image/png");
+    return { poster: out.toDataURL("image/png"), animDuration: player.animDuration };
   } finally {
     player.dispose();
   }

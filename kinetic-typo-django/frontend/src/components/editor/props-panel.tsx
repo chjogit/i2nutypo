@@ -16,7 +16,7 @@ import { TimeField } from "./time-field";
 import { probeVideo } from "@/lib/media/video-bg";
 import { lottiePoster } from "@/lib/media/prop-lottie";
 import { MAX_LOTTIE_BYTES, readLottie } from "@/lib/props/lottie-data";
-import { MODEL_PX, modelPoster } from "@/lib/media/prop-model";
+import { MODEL_PX, modelInfo } from "@/lib/media/prop-model";
 import { MAX_MODEL_BYTES, defaultModel, isModelFile } from "@/lib/props/model-data";
 import { ModelFold } from "./model-fold";
 import { Tip } from "@/components/ui/tip";
@@ -346,8 +346,8 @@ export function PropsPanel() {
       return;
     }
     const objectUrl = URL.createObjectURL(file);
-    modelPoster(objectUrl)
-      .then((poster) => {
+    modelInfo(objectUrl)
+      .then(({ poster, animDuration }) => {
         urlsRef.current.add(objectUrl);
         addProp(
           {
@@ -356,7 +356,7 @@ export function PropsPanel() {
             objectUrl,
             width: MODEL_PX,
             height: MODEL_PX,
-            model: defaultModel(poster),
+            model: defaultModel(poster, animDuration),
           },
           now(),
         );
@@ -455,8 +455,9 @@ export function PropsPanel() {
           재생되며 구간보다 짧으면 반복됩니다. 영상은 소리 없이 들어갑니다. Lottie 애니메이션(JSON)도 영상처럼
           구간 시작부터 재생되고 반복됩니다(표현식이 든 Lottie는 그 부분이 움직이지 않을 수 있습니다). 3D
           모델(GLB, 또는 텍스처가 파일 안에 든 glTF)을 올리면 앱이 조명과 카메라를 두고 그리며, "3D 모델"
-          칸에서 회전 속도·기울기·떠오름을 정합니다. 배경 전체를 영상으로 깔려면 효과 패널의 "배경 영상"을
-          쓰세요. "+ 글자"는 가사와 따로 움직이는 제목이나 문구를, "+ 도형"은 네모·원·세모·별·막대를 만들며,
+          칸에서 회전 속도·기울기·떠오름을 정합니다. 모델 파일 안에 애니메이션이 있으면 구간 시작부터 반복
+          재생되며, 같은 칸에서 끌 수 있습니다. 배경 전체를 영상으로 깔려면 효과 패널의 "배경 영상"을 쓰세요.
+          "+ 글자"는 가사와 따로 움직이는 제목이나 문구를, "+ 도형"은 네모·원·세모·별·막대를 만들며,
           일러스트처럼 자리와 효과를 정할 수 있습니다. 글자·도형은 새로고침하면 사라집니다.
         </Tip>
       </p>

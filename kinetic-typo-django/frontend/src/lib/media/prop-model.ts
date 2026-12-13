@@ -18,9 +18,9 @@ export function loadModelEngine(): Promise<Engine> {
   return engineJob;
 }
 
-/** A still of a model for lists and lanes. */
-export async function modelPoster(url: string, px = 96): Promise<string> {
-  return (await loadModelEngine()).modelPoster(url, px);
+/** A still of a model for lists and lanes, and how long its own animation runs (0 without). */
+export async function modelInfo(url: string, px = 96): Promise<{ poster: string; animDuration: number }> {
+  return (await loadModelEngine()).modelInfo(url, px);
 }
 
 const players = new Map<string, { url: string; player: ModelPlayer }>();
