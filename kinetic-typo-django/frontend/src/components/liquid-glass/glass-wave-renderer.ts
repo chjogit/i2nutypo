@@ -38,7 +38,7 @@
      clear, so the page underneath is the real thing, sharp and interactive,
      and the colour is laid straight over it. */
 
-import { COVER_ZONE, LUMPS, oklab, type Front, type WaveStyle } from "./glass-wave-model";
+import { COVER_ZONE, LUMPS, oklab, type Front, type WaveStyle } from './glass-wave-model'
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -46,7 +46,7 @@ out vec2 vUv;
 void main() {
   vUv = aPos * 0.5 + 0.5;
   gl_Position = vec4(aPos, 0.0, 1.0);
-}`;
+}`
 
 /* Separable gaussian, one axis per pass; the input is already downsampled. */
 const BLUR_FRAG = `#version 300 es
@@ -67,7 +67,7 @@ void main() {
     wsum += w;
   }
   outColor = acc / wsum;
-}`;
+}`
 
 /* Plain copy, for the downsample (bilinear from a mipmapped source). */
 const COPY_FRAG = `#version 300 es
@@ -76,7 +76,7 @@ in vec2 vUv;
 uniform sampler2D uTex;
 uniform float uLod;
 out vec4 outColor;
-void main() { outColor = textureLod(uTex, vUv, uLod); }`;
+void main() { outColor = textureLod(uTex, vUv, uLod); }`
 
 const MAIN_FRAG = `#version 300 es
 precision highp float;
@@ -401,7 +401,7 @@ void main() {
   // premultiplied, so it lies as well over the page where the canvas is clear.
   float over = clamp(total + noise, 0.0, 1.0);
   outColor = vec4(col * own * (1.0 - over) + clamp(rgb + noise, 0.0, 1.0) * over, 1.0 - (1.0 - own) * (1.0 - over));
-}`;
+}`
 
 const DOT_VERT = `#version 300 es
 in vec3 aDot;
@@ -413,7 +413,7 @@ void main() {
   gl_Position = vec4(clip, 0.0, 1.0);
   gl_PointSize = uPoint;
   vA = aDot.z;
-}`;
+}`
 /* aDot.z packs opacity (fraction) and size in pt (integer part / 10). */
 const DOT_FRAG = `#version 300 es
 precision highp float;
@@ -428,257 +428,255 @@ void main() {
   float edge = size * uScale * 0.5;
   float cov = clamp(edge - r + 0.5, 0.0, 1.0);
   outColor = vec4(vec3(1.0) * a * cov, a * cov);
-}`;
+}`
 
 function compile(gl: WebGL2RenderingContext, type: number, src: string) {
-  const sh = gl.createShader(type)!;
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
+  const sh = gl.createShader(type)!
+  gl.shaderSource(sh, src)
+  gl.compileShader(sh)
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    throw new Error(
-      `${type === gl.VERTEX_SHADER ? "vertex" : "fragment"} shader: ${gl.isContextLost() ? "context lost" : gl.getShaderInfoLog(sh)}`,
-    );
+    throw new Error(`${type === gl.VERTEX_SHADER ? 'vertex' : 'fragment'} shader: ${gl.isContextLost() ? 'context lost' : gl.getShaderInfoLog(sh)}`)
   }
-  return sh;
+  return sh
 }
 
 function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
-  const p = gl.createProgram()!;
-  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs));
-  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
-  gl.bindAttribLocation(p, 0, "aPos");
-  gl.bindAttribLocation(p, 0, "aDot");
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
-  const cache = new Map<string, WebGLUniformLocation | null>();
+  const p = gl.createProgram()!
+  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs))
+  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs))
+  gl.bindAttribLocation(p, 0, 'aPos')
+  gl.bindAttribLocation(p, 0, 'aDot')
+  gl.linkProgram(p)
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link')
+  const cache = new Map<string, WebGLUniformLocation | null>()
   const loc = (name: string) => {
-    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(p, name));
-    return cache.get(name)!;
-  };
-  return { p, loc };
+    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(p, name))
+    return cache.get(name)!
+  }
+  return { p, loc }
 }
 
 interface Target {
-  tex: WebGLTexture;
-  fb: WebGLFramebuffer;
-  w: number;
-  h: number;
+  tex: WebGLTexture
+  fb: WebGLFramebuffer
+  w: number
+  h: number
 }
 
 /** One screen: sharp, and its near and far blurred copies. */
 interface Screen {
-  sharp: WebGLTexture;
-  near: Target | null;
-  far: Target | null;
-  w: number;
-  h: number;
+  sharp: WebGLTexture
+  near: Target | null
+  far: Target | null
+  w: number
+  h: number
 }
 
 /** The samplers of the two screens: sharp, near blur and far blur of each. */
-const SCREEN_UNIFORMS = ["uC0", "uC1", "uC2", "uR0", "uR1", "uR2"];
+const SCREEN_UNIFORMS = ['uC0', 'uC1', 'uC2', 'uR0', 'uR1', 'uR2']
 
 export interface DotBuffer {
-  data: Float32Array;
-  count: number;
+  data: Float32Array
+  count: number
 }
 
 export interface RendererOptions {
   /** Draw over a page: the canvas stays clear wherever the wave leaves the
       pixels alone, so the DOM underneath shows through. Default false. */
-  alpha?: boolean;
+  alpha?: boolean
 }
 
 /** Which of the two screens a picture is for. */
-export type ScreenSlot = "content" | "revealed";
+export type ScreenSlot = 'content' | 'revealed'
 
 export interface FrameOptions {
   /** The least share of every pixel the canvas owns, 0–1. At 1 the canvas is
       the whole picture; at 0 it covers only what the wave changes. Defaults
       to 1 for an opaque renderer and 0 for one over a page. */
-  floor?: number;
+  floor?: number
   /** Scales the lens and the blur, 0–1 — to ease them in when a screen
       arrives after the wave has started. Default 1. */
-  gain?: number;
+  gain?: number
   /** Circular corners, as CSS draws them, rather than an iOS screen's
       continuous ones. Default false. */
-  round?: boolean;
+  round?: boolean
   /** One screen on both sides of the wave, whatever was given for the
       revealed one. Default false. */
-  same?: boolean;
+  same?: boolean
   /** Ours: how far behind the front the canvas lets go of the revealed screen, in points (the
       page under it is that screen already). Default 0: it keeps all of it. */
-  release?: number;
+  release?: number
 }
 
 /** Near copy's blur radius, pt, as the SwiftUI stage's. */
-const NEAR = 7;
+const NEAR = 7
 
 /** A picture's size in its own pixels. */
 function pixelSize(source: TexImageSource): { w: number; h: number } {
-  const s = source as unknown as Record<string, number>;
+  const s = source as unknown as Record<string, number>
   return {
     w: s.naturalWidth || s.videoWidth || s.displayWidth || s.width || 1,
     h: s.naturalHeight || s.videoHeight || s.displayHeight || s.height || 1,
-  };
+  }
 }
 
 export class WaveRenderer {
-  private gl: WebGL2RenderingContext;
-  private quad: WebGLBuffer;
-  private dots: WebGLBuffer;
-  private main: ReturnType<typeof program>;
-  private blur: ReturnType<typeof program>;
-  private copy: ReturnType<typeof program>;
-  private dot: ReturnType<typeof program>;
-  private screens: Record<ScreenSlot, Screen | null> = { content: null, revealed: null };
-  private blank: WebGLTexture | null = null;
-  private sizePt = { w: 1, h: 1 };
-  private farBlur = -1;
+  private gl: WebGL2RenderingContext
+  private quad: WebGLBuffer
+  private dots: WebGLBuffer
+  private main: ReturnType<typeof program>
+  private blur: ReturnType<typeof program>
+  private copy: ReturnType<typeof program>
+  private dot: ReturnType<typeof program>
+  private screens: Record<ScreenSlot, Screen | null> = { content: null, revealed: null }
+  private blank: WebGLTexture | null = null
+  private sizePt = { w: 1, h: 1 }
+  private farBlur = -1
   /* Reused every frame, so a wave allocates nothing as it plays. */
-  private field = new Float32Array(19);
-  private dotsSize = 0;
-  private pal = new Float32Array(27);
-  private palKey: unknown = null;
-  private ahead = new Float32Array(3);
-  private behind = new Float32Array(3);
-  private alpha: boolean;
-  readonly ok: boolean;
+  private field = new Float32Array(19)
+  private dotsSize = 0
+  private pal = new Float32Array(27)
+  private palKey: unknown = null
+  private ahead = new Float32Array(3)
+  private behind = new Float32Array(3)
+  private alpha: boolean
+  readonly ok: boolean
 
   constructor(
     private canvas: HTMLCanvasElement,
     options: RendererOptions = {},
   ) {
-    this.alpha = !!options.alpha;
-    const gl = canvas.getContext("webgl2", {
+    this.alpha = !!options.alpha
+    const gl = canvas.getContext('webgl2', {
       antialias: false,
       premultipliedAlpha: true,
       alpha: this.alpha,
       depth: false,
       stencil: false,
       preserveDrawingBuffer: false,
-    });
-    this.ok = !!gl;
-    this.gl = gl as WebGL2RenderingContext;
+    })
+    this.ok = !!gl
+    this.gl = gl as WebGL2RenderingContext
     if (!gl) {
-      this.quad = this.dots = null as unknown as WebGLBuffer;
-      this.main = this.blur = this.copy = this.dot = null as unknown as ReturnType<typeof program>;
-      return;
+      this.quad = this.dots = null as unknown as WebGLBuffer
+      this.main = this.blur = this.copy = this.dot = null as unknown as ReturnType<typeof program>
+      return
     }
-    this.main = program(gl, VERT, MAIN_FRAG);
-    this.blur = program(gl, VERT, BLUR_FRAG);
-    this.copy = program(gl, VERT, COPY_FRAG);
-    this.dot = program(gl, DOT_VERT, DOT_FRAG);
-    this.quad = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    this.dots = gl.createBuffer()!;
+    this.main = program(gl, VERT, MAIN_FRAG)
+    this.blur = program(gl, VERT, BLUR_FRAG)
+    this.copy = program(gl, VERT, COPY_FRAG)
+    this.dot = program(gl, DOT_VERT, DOT_FRAG)
+    this.quad = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+    this.dots = gl.createBuffer()!
   }
 
   /** True once the browser has taken the context away; make a new renderer
       on the canvas when `webglcontextrestored` fires. */
   get lost(): boolean {
-    return !this.ok || this.gl.isContextLost();
+    return !this.ok || this.gl.isContextLost()
   }
 
   /** The largest picture a screen can hold, per side, in pixels. */
   get maxTextureSize(): number {
-    return this.ok ? (this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number) : 0;
+    return this.ok ? (this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number) : 0
   }
 
   /** Whether a screen has been given for this slot. */
   has(which: ScreenSlot): boolean {
-    return !!this.screens[which];
+    return !!this.screens[which]
   }
 
   private texture(w: number, h: number, source?: TexImageSource, mip = false): WebGLTexture {
-    const gl = this.gl;
-    const tex = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    if (mip) gl.generateMipmap(gl.TEXTURE_2D);
-    return tex;
+    const gl = this.gl
+    const tex = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    if (mip) gl.generateMipmap(gl.TEXTURE_2D)
+    return tex
   }
 
   private target(w: number, h: number): Target {
-    const gl = this.gl;
-    const tex = this.texture(w, h);
-    const fb = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    return { tex, fb, w, h };
+    const gl = this.gl
+    const tex = this.texture(w, h)
+    const fb = gl.createFramebuffer()!
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+    return { tex, fb, w, h }
   }
 
   private drop(t: Target | null) {
-    if (!t) return;
-    this.gl.deleteTexture(t.tex);
-    this.gl.deleteFramebuffer(t.fb);
+    if (!t) return
+    this.gl.deleteTexture(t.tex)
+    this.gl.deleteFramebuffer(t.fb)
   }
 
   private quadDraw(prog: ReturnType<typeof program>) {
-    const gl = this.gl;
-    gl.useProgram(prog.p);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const gl = this.gl
+    gl.useProgram(prog.p)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
   /** A blurred copy of `sharp` into `into` (made, or remade at a new size):
       downsampled so the kernel stays short, then blurred along x and y.
       `sigmaPt` is the blur radius in points. */
   private blurred(sharp: WebGLTexture, w: number, h: number, sigmaPt: number, into: Target | null): Target {
-    const gl = this.gl;
-    const pxPerPt = w / this.sizePt.w;
-    const sigmaPx = sigmaPt * pxPerPt;
-    const f = Math.max(1, Math.round(sigmaPx / 5));
-    const dw = Math.max(1, Math.round(w / f));
-    const dh = Math.max(1, Math.round(h / f));
-    let small = into;
+    const gl = this.gl
+    const pxPerPt = w / this.sizePt.w
+    const sigmaPx = sigmaPt * pxPerPt
+    const f = Math.max(1, Math.round(sigmaPx / 5))
+    const dw = Math.max(1, Math.round(w / f))
+    const dh = Math.max(1, Math.round(h / f))
+    let small = into
     if (!small || small.w !== dw || small.h !== dh) {
-      this.drop(small);
-      small = this.target(dw, dh);
+      this.drop(small)
+      small = this.target(dw, dh)
     }
-    const tmp = this.scratch(dw, dh);
-    gl.viewport(0, 0, dw, dh);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fb);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, sharp);
-    gl.useProgram(this.copy.p);
-    gl.uniform1i(this.copy.loc("uTex"), 0);
-    gl.uniform1f(this.copy.loc("uLod"), Math.log2(f));
-    this.quadDraw(this.copy);
-    const sigma = sigmaPx / f;
-    gl.useProgram(this.blur.p);
-    gl.uniform1i(this.blur.loc("uTex"), 0);
-    gl.uniform1f(this.blur.loc("uSigma"), Math.max(sigma, 0.01));
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tmp.fb);
-    gl.bindTexture(gl.TEXTURE_2D, small.tex);
-    gl.uniform2f(this.blur.loc("uStep"), 1 / dw, 0);
-    this.quadDraw(this.blur);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fb);
-    gl.bindTexture(gl.TEXTURE_2D, tmp.tex);
-    gl.uniform2f(this.blur.loc("uStep"), 0, 1 / dh);
-    this.quadDraw(this.blur);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return small;
+    const tmp = this.scratch(dw, dh)
+    gl.viewport(0, 0, dw, dh)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fb)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, sharp)
+    gl.useProgram(this.copy.p)
+    gl.uniform1i(this.copy.loc('uTex'), 0)
+    gl.uniform1f(this.copy.loc('uLod'), Math.log2(f))
+    this.quadDraw(this.copy)
+    const sigma = sigmaPx / f
+    gl.useProgram(this.blur.p)
+    gl.uniform1i(this.blur.loc('uTex'), 0)
+    gl.uniform1f(this.blur.loc('uSigma'), Math.max(sigma, 0.01))
+    gl.bindFramebuffer(gl.FRAMEBUFFER, tmp.fb)
+    gl.bindTexture(gl.TEXTURE_2D, small.tex)
+    gl.uniform2f(this.blur.loc('uStep'), 1 / dw, 0)
+    this.quadDraw(this.blur)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fb)
+    gl.bindTexture(gl.TEXTURE_2D, tmp.tex)
+    gl.uniform2f(this.blur.loc('uStep'), 0, 1 / dh)
+    this.quadDraw(this.blur)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return small
   }
 
   /** A scratch target per size, kept for the next blur. */
-  private scratches = new Map<string, Target>();
+  private scratches = new Map<string, Target>()
   private scratch(w: number, h: number) {
-    const key = `${w}x${h}`;
-    let t = this.scratches.get(key);
+    const key = `${w}x${h}`
+    let t = this.scratches.get(key)
     if (!t) {
-      t = this.target(w, h);
-      this.scratches.set(key, t);
+      t = this.target(w, h)
+      this.scratches.set(key, t)
     }
-    return t;
+    return t
   }
 
   /** A screen — any picture WebGL can read, drawn at the backing resolution —
@@ -688,57 +686,51 @@ export class WaveRenderer {
       sides of the app's wave show the same morphing view; give the revealed
       screen too and the wave carries one into the other. Called again while
       a screen changes: the textures are refilled in place. */
-  setScreen(
-    source: TexImageSource,
-    widthPt: number,
-    heightPt: number,
-    blurPt: number,
-    which: ScreenSlot = "content",
-  ) {
-    if (!this.ok) return;
-    const gl = this.gl;
-    const { w, h } = pixelSize(source);
-    this.sizePt.w = widthPt;
-    this.sizePt.h = heightPt;
-    let s = this.screens[which];
+  setScreen(source: TexImageSource, widthPt: number, heightPt: number, blurPt: number, which: ScreenSlot = 'content') {
+    if (!this.ok) return
+    const gl = this.gl
+    const { w, h } = pixelSize(source)
+    this.sizePt.w = widthPt
+    this.sizePt.h = heightPt
+    let s = this.screens[which]
     if (s && (s.w !== w || s.h !== h)) {
-      this.dropScreen(s);
-      s = null;
+      this.dropScreen(s)
+      s = null
     }
     if (!s) {
-      s = { sharp: this.texture(w, h, source, true), near: null, far: null, w, h };
+      s = { sharp: this.texture(w, h, source, true), near: null, far: null, w, h }
     } else {
-      gl.bindTexture(gl.TEXTURE_2D, s.sharp);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.bindTexture(gl.TEXTURE_2D, s.sharp)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+      gl.generateMipmap(gl.TEXTURE_2D)
     }
-    s.near = this.blurred(s.sharp, s.w, s.h, NEAR, s.near);
-    s.far = this.blurred(s.sharp, s.w, s.h, Math.max(blurPt, NEAR), s.far);
-    this.screens[which] = s;
-    this.farBlur = blurPt;
+    s.near = this.blurred(s.sharp, s.w, s.h, NEAR, s.near)
+    s.far = this.blurred(s.sharp, s.w, s.h, Math.max(blurPt, NEAR), s.far)
+    this.screens[which] = s
+    this.farBlur = blurPt
   }
 
   /** The wave's area in points, where no screen has said it: a renderer
       over a page can draw the colour alone. */
   setSize(widthPt: number, heightPt: number) {
-    this.sizePt.w = Math.max(widthPt, 1);
-    this.sizePt.h = Math.max(heightPt, 1);
+    this.sizePt.w = Math.max(widthPt, 1)
+    this.sizePt.h = Math.max(heightPt, 1)
   }
 
   /** Lets a screen go: the revealed one, to go back to one screen on both
       sides, or the content, to draw the colour alone. */
   clearScreen(which: ScreenSlot) {
-    if (!this.ok) return;
-    this.dropScreen(this.screens[which]);
-    this.screens[which] = null;
+    if (!this.ok) return
+    this.dropScreen(this.screens[which])
+    this.screens[which] = null
   }
 
   private dropScreen(s: Screen | null) {
-    if (!s) return;
-    this.gl.deleteTexture(s.sharp);
-    this.drop(s.near);
-    this.drop(s.far);
+    if (!s) return
+    this.gl.deleteTexture(s.sharp)
+    this.drop(s.near)
+    this.drop(s.far)
   }
 
   /** Writes `source` over part of a screen, its top left corner at pixel
@@ -746,57 +738,57 @@ export class WaveRenderer {
       as a canvas animating under it. Call `reblur` once the frame's patches
       are in, so the blurred copies carry them too. */
   patchScreen(which: ScreenSlot, source: TexImageSource, x: number, y: number) {
-    if (!this.ok) return;
-    const s = this.screens[which];
-    if (!s) return;
-    const { w, h } = pixelSize(source);
-    if (x < 0 || y < 0 || x + w > s.w || y + h > s.h) return;
-    const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, s.sharp);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    if (!this.ok) return
+    const s = this.screens[which]
+    if (!s) return
+    const { w, h } = pixelSize(source)
+    if (x < 0 || y < 0 || x + w > s.w || y + h > s.h) return
+    const gl = this.gl
+    gl.bindTexture(gl.TEXTURE_2D, s.sharp)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, source)
+    gl.generateMipmap(gl.TEXTURE_2D)
   }
 
   /** Remakes a screen's blurred copies from its sharp one, after patches. */
   reblur(which: ScreenSlot) {
-    if (!this.ok) return;
-    const s = this.screens[which];
-    if (!s) return;
-    s.near = this.blurred(s.sharp, s.w, s.h, NEAR, s.near);
-    s.far = this.blurred(s.sharp, s.w, s.h, Math.max(this.farBlur, NEAR), s.far);
+    if (!this.ok) return
+    const s = this.screens[which]
+    if (!s) return
+    s.near = this.blurred(s.sharp, s.w, s.h, NEAR, s.near)
+    s.far = this.blurred(s.sharp, s.w, s.h, Math.max(this.farBlur, NEAR), s.far)
   }
 
   /** Remake the far copies when the style's blur radius moves. */
   setBlur(blurPt: number) {
-    if (!this.ok || blurPt === this.farBlur) return;
-    this.farBlur = blurPt;
+    if (!this.ok || blurPt === this.farBlur) return
+    this.farBlur = blurPt
     for (const s of [this.screens.content, this.screens.revealed]) {
-      if (s) s.far = this.blurred(s.sharp, s.w, s.h, Math.max(blurPt, NEAR), s.far);
+      if (s) s.far = this.blurred(s.sharp, s.w, s.h, Math.max(blurPt, NEAR), s.far)
     }
   }
 
   /** Empties the canvas: over a page, the page alone shows. */
   clear() {
-    if (!this.ok) return;
-    const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!this.ok) return
+    const gl = this.gl
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
   }
 
   /** A single clear texel, bound where a screen is missing. */
   private blankTexture(): WebGLTexture {
     if (!this.blank) {
-      const gl = this.gl;
-      this.blank = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, this.blank);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      const gl = this.gl
+      this.blank = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_2D, this.blank)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     }
-    return this.blank;
+    return this.blank
   }
 
   /** One frame. `front` null draws the content at rest — or, over a page,
@@ -804,131 +796,125 @@ export class WaveRenderer {
 
       Without a content screen an opaque renderer has nothing to draw; one
       over a page draws the colour, the rim and the dots alone. */
-  render(
-    front: Front | null,
-    style: WaveStyle,
-    lumps: Float32Array,
-    dots: DotBuffer | null,
-    options: FrameOptions = {},
-  ) {
-    if (!this.ok) return;
-    const content = this.screens.content;
-    if (!content && !this.alpha) return;
+  render(front: Front | null, style: WaveStyle, lumps: Float32Array, dots: DotBuffer | null, options: FrameOptions = {}) {
+    if (!this.ok) return
+    const content = this.screens.content
+    if (!content && !this.alpha) return
     if (!front && this.alpha) {
-      this.clear();
-      return;
+      this.clear()
+      return
     }
-    const revealed = options.same ? content : (this.screens.revealed ?? content);
-    const gl = this.gl;
-    const pw = this.canvas.width;
-    const ph = this.canvas.height;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, pw, ph);
-    gl.disable(gl.BLEND);
-    const m = this.main;
-    gl.useProgram(m.p);
-    const blank = content ? null : this.blankTexture();
+    const revealed = options.same ? content : (this.screens.revealed ?? content)
+    const gl = this.gl
+    const pw = this.canvas.width
+    const ph = this.canvas.height
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, pw, ph)
+    gl.disable(gl.BLEND)
+    const m = this.main
+    gl.useProgram(m.p)
+    const blank = content ? null : this.blankTexture()
     for (let i = 0; i < 6; i++) {
-      const s = i < 3 ? content : revealed;
-      const t = !s ? blank! : i % 3 === 0 ? s.sharp : i % 3 === 1 ? s.near!.tex : s.far!.tex;
-      gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.uniform1i(m.loc(SCREEN_UNIFORMS[i]), i);
+      const s = i < 3 ? content : revealed
+      const t = !s ? blank! : i % 3 === 0 ? s.sharp : i % 3 === 1 ? s.near!.tex : s.far!.tex
+      gl.activeTexture(gl.TEXTURE0 + i)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.uniform1i(m.loc(SCREEN_UNIFORMS[i]), i)
     }
-    gl.uniform2f(m.loc("uSize"), this.sizePt.w, this.sizePt.h);
-    gl.uniform2f(m.loc("uPx"), pw, ph);
-    const live = !!front;
-    gl.uniform1i(m.loc("uLive"), live ? 1 : 0);
+    gl.uniform2f(m.loc('uSize'), this.sizePt.w, this.sizePt.h)
+    gl.uniform2f(m.loc('uPx'), pw, ph)
+    const live = !!front
+    gl.uniform1i(m.loc('uLive'), live ? 1 : 0)
     if (!front) {
-      gl.uniform1i(m.loc("uRevealed"), 0);
-      this.quadDraw(m);
-      return;
+      gl.uniform1i(m.loc('uRevealed'), 0)
+      this.quadDraw(m)
+      return
     }
-    const gain = content ? Math.min(Math.max(options.gain ?? 1, 0), 1) : 0;
-    const energy = front.energy * gain;
-    const gravity = front.gravity * gain;
-    const f = this.field;
-    f[0] = front.ox;
-    f[1] = front.oy;
-    f[2] = front.spine;
-    f[3] = front.radius;
-    f[4] = front.squash;
-    f[5] = front.time;
-    f[6] = energy;
-    f[7] = front.swell;
-    f[8] = front.width;
-    f[9] = front.height;
-    f[10] = gravity;
-    f[11] = front.glow;
-    f[12] = front.clearRadius;
-    f[13] = front.rim;
-    f[14] = front.tilt;
-    f[15] = front.ring ? 1 : 0;
-    f[16] = front.hold;
-    f[17] = front.launched ? 1 : 0;
-    f[18] = front.hairClearRadius;
-    gl.uniform1fv(m.loc("uF"), f);
-    const acting = energy > 0;
-    gl.uniform1i(m.loc("uContent"), front.hasCleared ? 0 : 1);
-    gl.uniform1i(m.loc("uRevealed"), front.launched ? 1 : 0);
-    gl.uniform1i(m.loc("uLens"), acting || gravity > 0 ? 1 : 0);
-    gl.uniform1i(m.loc("uSame"), options.same || revealed === content ? 1 : 0);
-    gl.uniform1i(m.loc("uRound"), options.round ? 1 : 0);
-    gl.uniform1f(m.loc("uFloor"), Math.min(Math.max(options.floor ?? (this.alpha ? 0 : 1), 0), 1));
-    gl.uniform1f(m.loc("uRelease"), Math.max(options.release ?? 0, 0));
-    gl.uniform1f(m.loc("uAmplitude"), style.amplitude);
-    gl.uniform1f(m.loc("uLensWidth"), style.lensWidth);
-    gl.uniform1f(m.loc("uAberration"), style.aberration);
-    gl.uniform1f(m.loc("uBlur"), acting ? Math.max(style.blur, NEAR) : 0);
-    gl.uniform1f(m.loc("uBlurAhead"), style.blurAhead);
-    gl.uniform1f(m.loc("uBlurBehind"), style.blurBehind);
-    gl.uniform1f(m.loc("uNear"), NEAR);
-    const colors = Math.min(style.palette.colors.length, 9);
+    const gain = content ? Math.min(Math.max(options.gain ?? 1, 0), 1) : 0
+    const energy = front.energy * gain
+    const gravity = front.gravity * gain
+    const f = this.field
+    f[0] = front.ox
+    f[1] = front.oy
+    f[2] = front.spine
+    f[3] = front.radius
+    f[4] = front.squash
+    f[5] = front.time
+    f[6] = energy
+    f[7] = front.swell
+    f[8] = front.width
+    f[9] = front.height
+    f[10] = gravity
+    f[11] = front.glow
+    f[12] = front.clearRadius
+    f[13] = front.rim
+    f[14] = front.tilt
+    f[15] = front.ring ? 1 : 0
+    f[16] = front.hold
+    f[17] = front.launched ? 1 : 0
+    f[18] = front.hairClearRadius
+    gl.uniform1fv(m.loc('uF'), f)
+    const acting = energy > 0
+    gl.uniform1i(m.loc('uContent'), front.hasCleared ? 0 : 1)
+    gl.uniform1i(m.loc('uRevealed'), front.launched ? 1 : 0)
+    gl.uniform1i(m.loc('uLens'), acting || gravity > 0 ? 1 : 0)
+    gl.uniform1i(m.loc('uSame'), options.same || revealed === content ? 1 : 0)
+    gl.uniform1i(m.loc('uRound'), options.round ? 1 : 0)
+    gl.uniform1f(m.loc('uFloor'), Math.min(Math.max(options.floor ?? (this.alpha ? 0 : 1), 0), 1))
+    gl.uniform1f(m.loc('uRelease'), Math.max(options.release ?? 0, 0))
+    gl.uniform1f(m.loc('uAmplitude'), style.amplitude)
+    gl.uniform1f(m.loc('uLensWidth'), style.lensWidth)
+    gl.uniform1f(m.loc('uAberration'), style.aberration)
+    gl.uniform1f(m.loc('uBlur'), acting ? Math.max(style.blur, NEAR) : 0)
+    gl.uniform1f(m.loc('uBlurAhead'), style.blurAhead)
+    gl.uniform1f(m.loc('uBlurBehind'), style.blurBehind)
+    gl.uniform1f(m.loc('uNear'), NEAR)
+    const colors = Math.min(style.palette.colors.length, 9)
     if (this.palKey !== style.palette) {
-      this.palKey = style.palette;
-      for (let i = 0; i < colors; i++) this.pal.set(oklab(style.palette.colors[i]), i * 3);
-      this.ahead.set(oklab(style.palette.ahead));
-      this.behind.set(oklab(style.palette.behind));
+      this.palKey = style.palette
+      for (let i = 0; i < colors; i++) this.pal.set(oklab(style.palette.colors[i]), i * 3)
+      this.ahead.set(oklab(style.palette.ahead))
+      this.behind.set(oklab(style.palette.behind))
     }
-    gl.uniform3fv(m.loc("uPal"), this.pal);
-    gl.uniform1i(m.loc("uPalCount"), Math.max(colors, 1));
-    gl.uniform3fv(m.loc("uAhead"), this.ahead);
-    gl.uniform3fv(m.loc("uBehind"), this.behind);
-    gl.uniform1f(m.loc("uLead"), style.lead);
-    gl.uniform1f(m.loc("uTail"), style.tail);
-    gl.uniform1f(m.loc("uStrength"), style.strength);
-    gl.uniform1f(m.loc("uRimWidth"), style.rimWidth);
-    gl.uniform1f(m.loc("uRimSoftness"), style.rimSoftness);
-    gl.uniform1f(m.loc("uCorner"), style.cornerRadius);
-    gl.uniform1f(m.loc("uUneven"), style.rimUnevenness);
-    gl.uniform1f(m.loc("uPulse"), style.rimPulse);
-    gl.uniform1f(m.loc("uHairW"), style.hairlineWidth);
-    gl.uniform1f(m.loc("uHairO"), style.hairlineOpacity);
-    gl.uniform1f(m.loc("uHairWhite"), style.hairlineWhite);
-    gl.uniform3fv(m.loc("uLumps"), lumps);
-    this.quadDraw(m);
+    gl.uniform3fv(m.loc('uPal'), this.pal)
+    gl.uniform1i(m.loc('uPalCount'), Math.max(colors, 1))
+    gl.uniform3fv(m.loc('uAhead'), this.ahead)
+    gl.uniform3fv(m.loc('uBehind'), this.behind)
+    gl.uniform1f(m.loc('uLead'), style.lead)
+    gl.uniform1f(m.loc('uTail'), style.tail)
+    gl.uniform1f(m.loc('uStrength'), style.strength)
+    gl.uniform1f(m.loc('uRimWidth'), style.rimWidth)
+    gl.uniform1f(m.loc('uRimSoftness'), style.rimSoftness)
+    gl.uniform1f(m.loc('uCorner'), style.cornerRadius)
+    gl.uniform1f(m.loc('uUneven'), style.rimUnevenness)
+    gl.uniform1f(m.loc('uPulse'), style.rimPulse)
+    gl.uniform1f(m.loc('uHairW'), style.hairlineWidth)
+    gl.uniform1f(m.loc('uHairO'), style.hairlineOpacity)
+    gl.uniform1f(m.loc('uHairWhite'), style.hairlineWhite)
+    gl.uniform3fv(m.loc('uLumps'), lumps)
+    this.quadDraw(m)
 
     if (dots && dots.count > 0) {
-      const d = this.dot;
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.useProgram(d.p);
-      gl.uniform2f(d.loc("uSize"), this.sizePt.w, this.sizePt.h);
-      const scale = pw / this.sizePt.w;
-      gl.uniform1f(d.loc("uScale"), scale);
+      const d = this.dot
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      gl.useProgram(d.p)
+      gl.uniform2f(d.loc('uSize'), this.sizePt.w, this.sizePt.h)
+      const scale = pw / this.sizePt.w
+      gl.uniform1f(d.loc('uScale'), scale)
       // Big enough for the largest dot, with a pixel to spare for its edge.
-      gl.uniform1f(d.loc("uPoint"), Math.ceil((style.particleSize + 1) * scale) + 2);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.dots);
+      gl.uniform1f(d.loc('uPoint'), Math.ceil((style.particleSize + 1) * scale) + 2)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.dots)
       // Sized once for every dot, then refilled in place.
       if (this.dotsSize < dots.data.length) {
-        gl.bufferData(gl.ARRAY_BUFFER, dots.data.byteLength, gl.DYNAMIC_DRAW);
-        this.dotsSize = dots.data.length;
+        gl.bufferData(gl.ARRAY_BUFFER, dots.data.byteLength, gl.DYNAMIC_DRAW)
+        this.dotsSize = dots.data.length
       }
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dots.data, 0, dots.count * 3);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.POINTS, 0, dots.count);
-      gl.disable(gl.BLEND);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dots.data, 0, dots.count * 3)
+      gl.enableVertexAttribArray(0)
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
+      gl.drawArrays(gl.POINTS, 0, dots.count)
+      gl.disable(gl.BLEND)
     }
   }
 
@@ -936,37 +922,31 @@ export class WaveRenderer {
       program until it first draws with it, and that would otherwise land in
       the first frame of the first wave. Call it with the screens in, at
       rest: the canvas is left clear. */
-  prime(
-    front: Front,
-    style: WaveStyle,
-    lumps: Float32Array,
-    dots: DotBuffer | null,
-    options: FrameOptions = {},
-  ) {
-    if (!this.ok) return;
-    const gl = this.gl;
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, 0, 1, 1);
-    this.render(front, style, lumps, dots, options);
-    gl.disable(gl.SCISSOR_TEST);
-    this.clear();
+  prime(front: Front, style: WaveStyle, lumps: Float32Array, dots: DotBuffer | null, options: FrameOptions = {}) {
+    if (!this.ok) return
+    const gl = this.gl
+    gl.enable(gl.SCISSOR_TEST)
+    gl.scissor(0, 0, 1, 1)
+    this.render(front, style, lumps, dots, options)
+    gl.disable(gl.SCISSOR_TEST)
+    this.clear()
   }
 
   /* Frees the textures and programs, but keeps the context: React's strict
      mode mounts the same canvas again straight after, and a lost context
      would not come back. The canvas going away frees it. */
   dispose() {
-    if (!this.ok) return;
-    const gl = this.gl;
-    this.dropScreen(this.screens.content);
-    this.dropScreen(this.screens.revealed);
-    this.screens = { content: null, revealed: null };
-    if (this.blank) gl.deleteTexture(this.blank);
-    this.blank = null;
-    for (const t of this.scratches.values()) this.drop(t);
-    this.scratches.clear();
-    for (const p of [this.main, this.blur, this.copy, this.dot]) gl.deleteProgram(p.p);
-    gl.deleteBuffer(this.quad);
-    gl.deleteBuffer(this.dots);
+    if (!this.ok) return
+    const gl = this.gl
+    this.dropScreen(this.screens.content)
+    this.dropScreen(this.screens.revealed)
+    this.screens = { content: null, revealed: null }
+    if (this.blank) gl.deleteTexture(this.blank)
+    this.blank = null
+    for (const t of this.scratches.values()) this.drop(t)
+    this.scratches.clear()
+    for (const p of [this.main, this.blur, this.copy, this.dot]) gl.deleteProgram(p.p)
+    gl.deleteBuffer(this.quad)
+    gl.deleteBuffer(this.dots)
   }
 }
