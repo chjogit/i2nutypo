@@ -1,5 +1,6 @@
 import { easeOutBack, easeOutExpo } from "../easing";
 import { creditAtSubtitle, drawCreditAtSubtitle } from "./credit";
+import { roleCreditsCover } from "./role-credits";
 import { amt, minSide, type LookFrame } from "./frame";
 import { hash01, hashSigned, withAlpha } from "./noise";
 import type { ThemedPresetId } from "./presets";
@@ -69,6 +70,8 @@ export function cardAt(f: LookFrame): Card | null {
   const title = f.style.coverTitle.trim();
   const credit = f.style.coverCredit.trim();
   if (!title && !credit) return null;
+  // A role credit list or roll in the middle takes the card's place
+  if (roleCreditsCover(f, f.timeSec >= (f.songStart ?? Infinity))) return null;
   const start = f.songStart ?? Infinity;
   const clamp = (x: number) => Math.min(1, Math.max(0, x));
   if (f.timeSec < start) {

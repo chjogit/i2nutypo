@@ -19,6 +19,9 @@ import { MAX_LOTTIE_BYTES, readLottie } from "@/lib/props/lottie-data";
 import { MODEL_PX, modelInfo } from "@/lib/media/prop-model";
 import { MAX_MODEL_BYTES, defaultModel, isModelFile } from "@/lib/props/model-data";
 import { ModelFold } from "./model-fold";
+import { PuppetFold } from "./puppet-fold";
+import { newPuppet, readPuppetFile, rememberPuppet } from "@/lib/media/prop-puppet";
+import { MAX_PUPPET_BYTES, isPuppetFile } from "@/lib/props/puppet-data";
 import { Tip } from "@/components/ui/tip";
 import { RightsNote } from "@/components/ui/rights-note";
 
@@ -234,6 +237,7 @@ export function PropsPanel() {
   const removePropClip = useProjectStore((s) => s.removePropClip);
   const updateMadeLayer = useProjectStore((s) => s.updateMadeLayer);
   const updateModelLayer = useProjectStore((s) => s.updateModelLayer);
+  const updatePuppetLayer = useProjectStore((s) => s.updatePuppetLayer);
   const selected = usePropUiStore((s) => s.selected);
   const select = usePropUiStore((s) => s.select);
   const [open, setOpen] = useState(true);
@@ -257,6 +261,10 @@ export function PropsPanel() {
     for (const file of Array.from(files)) {
       if (isModelFile(file.name)) {
         addModelFile(file);
+        continue;
+      }
+      if (isPuppetFile(file.name)) {
+        addPuppetFile(file);
         continue;
       }
       if (file.type === "application/json" || /\.json$/i.test(file.name)) {
@@ -369,6 +377,37 @@ export function PropsPanel() {
       });
   };
 
+  /** A layered illustration (PSD): each layer becomes a part that nods, blinks, talks or sways. */
+  const addPuppetFile = (file: File) => {
+    if (file.size > MAX_PUPPET_BYTES) {
+      setError(`${file.name}: PSD 파일이 너무 큽니다(200MB까지).`);
+      return;
+    }
+    file
+      .arrayBuffer()
+      .then(readPuppetFile)
+      .then((read) => {
+        const objectUrl = URL.createObjectURL(file);
+        urlsRef.current.add(objectUrl);
+        const id = newId("prop");
+        rememberPuppet(id, objectUrl, read.rig);
+        addProp(
+          {
+            id,
+            fileName: file.name,
+            objectUrl,
+            width: read.rig.width,
+            height: read.rig.height,
+            puppet: newPuppet(read),
+          },
+          now(),
+        );
+        const clip = useProjectStore.getState().props.find((p) => p.id === id)?.clips[0];
+        if (clip) select({ propId: id, clipId: clip.id });
+      })
+      .catch(() => setError(`${file.name}: 레이어가 있는 PSD 파일이 아니거나 읽을 수 없습니다.`));
+  };
+
   /** Puts a new text or shape layer on the timeline at the playhead and opens it. */
   const addMade = (made: MadeLayer) => {
     const img = madeLayerImage(made);
@@ -434,7 +473,7 @@ export function PropsPanel() {
             + 올리기
             <input
               type="file"
-              accept="image/*,video/*,.json,application/json,.glb,.gltf"
+              accept="image/*,video/*,.json,application/json,.glb,.gltf,.psd"
               multiple
               className="sr-only"
               onChange={(e) => {
@@ -446,7 +485,7 @@ export function PropsPanel() {
         </span>
       </div>
       <p className="flex items-center gap-1.5 text-xs text-zinc-400">
-        그림·영상·Lottie·3D 모델을 올리거나 글자·도형을 만들면 레이어로
+        그림·영상·Lottie·3D 모델·레이어 PSD를 올리거나 글자·도형을 만들면 레이어로
         <Tip>
           캐릭터, 소품, 스티커 같은 그림(PNG 권장)을 올리면 일러스트 1, 2, 3… 으로 쌓이고, 그림마다 아래
           타임라인에 줄이 하나씩 생깁니다. 새 그림은 재생 위치에서 4초 구간으로 시작합니다. 구간마다 나타나는
@@ -456,7 +495,9 @@ export function PropsPanel() {
           구간 시작부터 재생되고 반복됩니다(표현식이 든 Lottie는 그 부분이 움직이지 않을 수 있습니다). 3D
           모델(GLB, 또는 텍스처가 파일 안에 든 glTF)을 올리면 앱이 조명과 카메라를 두고 그리며, "3D 모델"
           칸에서 회전 속도·기울기·떠오름을 정합니다. 모델 파일 안에 애니메이션이 있으면 구간 시작부터 반복
-          재생되며, 같은 칸에서 끌 수 있습니다. 배경 전체를 영상으로 깔려면 효과 패널의 "배경 영상"을 쓰세요.
+          재생되며, 같은 칸에서 끌 수 있습니다. 레이어로 나뉜 PSD 일러스트를 올리면 레이어마다
+          역할(머리·눈·입·머리카락)을 이름으로 짐작해 "파츠 애니메이션" 칸에서 고개 까딱, 눈 깜빡임, 가사에
+          맞춘 입 벙긋, 머리카락 흔들림을 줍니다. 배경 전체를 영상으로 깔려면 효과 패널의 "배경 영상"을 쓰세요.
           "+ 글자"는 가사와 따로 움직이는 제목이나 문구를, "+ 도형"은 네모·원·세모·별·막대를 만들며,
           일러스트처럼 자리와 효과를 정할 수 있습니다. 올리거나 만든 레이어는 이 브라우저에만 저장되어
           새로고침해도 남습니다(입문·기본·숙련 화면마다 따로).
@@ -510,6 +551,12 @@ export function PropsPanel() {
                       <td className="px-1.5 py-1">
                         {p.made ? (
                           <MadeThumb made={p.made} />
+                        ) : p.puppet ? (
+                          <img
+                            src={p.puppet.poster}
+                            alt="레이어 일러스트"
+                            className="h-7 w-7 rounded border border-zinc-800 bg-zinc-900 object-contain"
+                          />
                         ) : p.model ? (
                           <img
                             src={p.model.poster}
@@ -626,6 +673,13 @@ export function PropsPanel() {
               key={selProp.id}
               model={selProp.model}
               onChange={(model) => updateModelLayer(selProp.id, model)}
+            />
+          )}
+          {selProp.puppet && (
+            <PuppetFold
+              key={selProp.id}
+              puppet={selProp.puppet}
+              onChange={(puppet) => updatePuppetLayer(selProp.id, puppet)}
             />
           )}
           {selProp.made && (

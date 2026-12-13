@@ -34,6 +34,7 @@ import { openProResWriter, type ProResWriter } from "./prores";
 import { openPropVideoReaders } from "@/lib/media/prop-video";
 import { addLottieFrames, loadTimelineLotties } from "@/lib/media/prop-lottie";
 import { addModelFrames, loadTimelineModels } from "@/lib/media/prop-model";
+import { addPuppetFrames, loadTimelinePuppets } from "@/lib/media/prop-puppet";
 import { openVideoReader, type VideoFrameReader } from "@/lib/media/video-bg";
 import { beatGridPulse } from "@/lib/beats/detect";
 import { edgeGain } from "@/lib/shorts/highlight";
@@ -161,7 +162,7 @@ async function loadImages(project: Project, signal: AbortSignal): Promise<Illust
   const want = (["background", "character", "cover"] as const).filter((k) => project.images[k]);
   // Video illustrations get their frames from a reader, not the image cache
   const wantProps = project.props.filter(
-    (p) => p.onTimeline && p.clips.length > 0 && !p.video && !p.lottie && !p.model,
+    (p) => p.onTimeline && p.clips.length > 0 && !p.video && !p.lottie && !p.model && !p.puppet,
   ).length;
   for (let i = 0; i < 50; i++) {
     const images = resolveIllustrationImages(project.images);
@@ -244,6 +245,66 @@ const canvasPng = (canvas: HTMLCanvasElement): Promise<Uint8Array<ArrayBuffer>> 
       else void b.arrayBuffer().then((buf) => resolve(new Uint8Array(buf)), reject);
     }, "image/png"),
   );
+
+/**
+ * One finished frame at `time` (seconds), drawn exactly as the export draws
+ * it, for a thumbnail. The canvas belongs to the caller, who should set its
+ * width to 0 when done with it.
+ */
+export async function renderStillFrame(
+  sourceProject: Project,
+  o: { time: number; quality: VideoQuality; aspect?: Project["style"]["aspectRatio"]; signal: AbortSignal },
+): Promise<HTMLCanvasElement> {
+  const project =
+    o.aspect && o.aspect !== sourceProject.style.aspectRatio
+      ? { ...sourceProject, style: { ...sourceProject.style, aspectRatio: o.aspect } }
+      : sourceProject;
+  const { width, height, scale, base } = outputSize(project.style.aspectRatio, o.quality);
+  if (motionStyleOf(project.style)) await ensureKineticFonts(project.lyricsText, project.style.lyricFont);
+  await document.fonts.ready;
+  const images = await loadImages(project, o.signal);
+  const t = Math.max(0, o.time);
+  const bgReader = project.bgVideo
+    ? await openVideoReader(project.bgVideo, [t], width).catch(() => null)
+    : null;
+  const propReader = project.props.some((p) => p.video && p.onTimeline)
+    ? await openPropVideoReaders(project.props, [t], width)
+    : null;
+  await Promise.all([
+    loadTimelineLotties(project.props),
+    loadTimelineModels(project.props),
+    loadTimelinePuppets(project.props),
+  ]);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("캔버스를 만들지 못했습니다.");
+  try {
+    const moving = propReader ? await propReader.next() : new Map<string, LoadedImage>();
+    const props = resolvePropLayers(
+      project.props,
+      addPuppetFrames(
+        addModelFrames(addLottieFrames(moving, project.props, t), project.props, t),
+        project.props,
+        t,
+        {
+          lines: project.lines,
+          beats: project.beats,
+          bpm: project.style.bpm,
+          still: project.style.noVibration,
+        },
+      ),
+    );
+    const job: FrameJob = { project, ctx, scale, base, images, props, particles: createParticles() };
+    if (bgReader) job.bgFrame = (await bgReader.next()) ?? undefined;
+    drawAt(job, t, 0, "full");
+    return canvas;
+  } finally {
+    bgReader?.dispose();
+    propReader?.dispose();
+  }
+}
 
 /**
  * Renders the song (or the chosen part) frame by frame with the preview's
@@ -344,8 +405,19 @@ export async function exportVideo(
       )
     : null;
   // Lottie and 3D illustrations are drawn at each output frame's exact time
-  const hasLottie = project.props.some((p) => (p.lottie || p.model) && p.onTimeline);
-  if (hasLottie) await Promise.all([loadTimelineLotties(project.props), loadTimelineModels(project.props)]);
+  const hasLottie = project.props.some((p) => (p.lottie || p.model || p.puppet) && p.onTimeline);
+  if (hasLottie)
+    await Promise.all([
+      loadTimelineLotties(project.props),
+      loadTimelineModels(project.props),
+      loadTimelinePuppets(project.props),
+    ]);
+  const puppetInput = {
+    lines: project.lines,
+    beats: project.beats,
+    bpm: project.style.bpm,
+    still: project.style.noVibration,
+  };
   let frameNo = 0;
   const nextBg = async () => {
     if (bgReader) job.bgFrame = (await bgReader.next()) ?? job.bgFrame;
@@ -354,7 +426,12 @@ export async function exportVideo(
       const at = (firstFrame + frameNo) / o.fps;
       job.props = resolvePropLayers(
         project.props,
-        addModelFrames(addLottieFrames(moving, project.props, at), project.props, at),
+        addPuppetFrames(
+          addModelFrames(addLottieFrames(moving, project.props, at), project.props, at),
+          project.props,
+          at,
+          puppetInput,
+        ),
       );
     }
     frameNo++;

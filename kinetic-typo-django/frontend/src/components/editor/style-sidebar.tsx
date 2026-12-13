@@ -60,6 +60,7 @@ import type { BgPattern, ElementMotionMode } from "@/types/project";
 import { BG_PATTERN_LABELS, BG_PATTERNS } from "@/lib/render/looks/generative-bg";
 import { FinishPanel } from "./finish-panel";
 import { AlbumLpControl, CreditPlacementControl } from "./album-lp-control";
+import { RoleCreditsFold } from "./role-credits-fold";
 
 const COLOR_FIELDS: Array<{
   key: keyof Pick<StyleSettings, "bgColor" | "textColor" | "accentColor" | "secondaryColor">;
@@ -882,6 +883,7 @@ function ThemeTab() {
         />
         <CreditPlacementControl />
       </Fold>
+      <RoleCreditsFold />
     </div>
   );
 }

@@ -19,6 +19,7 @@
     "@tauri-apps/api": "2.12.4",
     "@ui-sdk/core": "0.1.0-beta.13",
     "@ui-sdk/react": "0.1.0-beta.13",
+    "ag-psd": "34.2.6",
     "gifenc": "^1.0.3",
     "lottie-web": "5.13.0",
     "mediabunny": "1.61.3",

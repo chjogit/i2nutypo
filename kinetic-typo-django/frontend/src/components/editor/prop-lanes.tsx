@@ -36,7 +36,7 @@ export function PropLanes({ pps, timeAt }: { pps: number; timeAt: (clientX: numb
               content={(c) => (
                 <>
                   <img
-                    src={p.model?.poster ?? p.lottie?.poster ?? p.objectUrl}
+                    src={p.model?.poster ?? p.lottie?.poster ?? p.puppet?.poster ?? p.objectUrl}
                     alt=""
                     className="pointer-events-none h-4 w-4 shrink-0 object-contain"
                   />
