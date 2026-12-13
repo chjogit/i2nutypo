@@ -358,6 +358,8 @@ export interface PropAsset {
   clips: PropClip[];
   /** Set for a moving illustration: a video file that plays from each clip's start, looping. */
   video?: { duration: number };
+  /** Set for a Lottie animation (JSON): plays from each clip's start, looping; poster is a small still for lists. */
+  lottie?: { duration: number; poster: string };
   /** Set for a layer made in the app (text or a shape) instead of an uploaded file; objectUrl is "". */
   made?: MadeLayer;
 }

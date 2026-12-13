@@ -25,13 +25,14 @@ import { createParticles } from "@/lib/render/particles";
 import { bpmPulseEnergy, renderFrame, steppedTime } from "@/lib/render/render-frame";
 import type { FrameLayer } from "@/lib/render/looks/render-look";
 import { resolveIllustrationImages, resolvePropLayers } from "@/lib/render/looks/image-cache";
-import type { IllustrationImages } from "@/lib/render/looks/illustration";
+import type { IllustrationImages, LoadedImage } from "@/lib/render/looks/illustration";
 import { bassLevels, mixDown } from "./beat-envelope";
 import { BT709_LIMITED, rgbaToI420Bt709 } from "./yuv";
 import { ZipWriter } from "./zip";
 import { encodeSgi, encodeTga, SEQUENCE_EXT, type SequenceFormat } from "./image-formats";
 import { openProResWriter, type ProResWriter } from "./prores";
 import { openPropVideoReaders } from "@/lib/media/prop-video";
+import { addLottieFrames, loadTimelineLotties } from "@/lib/media/prop-lottie";
 import { openVideoReader, type VideoFrameReader } from "@/lib/media/video-bg";
 import { beatGridPulse } from "@/lib/beats/detect";
 import { edgeGain } from "@/lib/shorts/highlight";
@@ -158,7 +159,9 @@ async function decodeSong(project: Project): Promise<AudioBuffer | null> {
 async function loadImages(project: Project, signal: AbortSignal): Promise<IllustrationImages> {
   const want = (["background", "character", "cover"] as const).filter((k) => project.images[k]);
   // Video illustrations get their frames from a reader, not the image cache
-  const wantProps = project.props.filter((p) => p.onTimeline && p.clips.length > 0 && !p.video).length;
+  const wantProps = project.props.filter(
+    (p) => p.onTimeline && p.clips.length > 0 && !p.video && !p.lottie,
+  ).length;
   for (let i = 0; i < 50; i++) {
     const images = resolveIllustrationImages(project.images);
     if (want.every((k) => images[k]) && resolvePropLayers(project.props).length === wantProps) return images;
@@ -339,9 +342,20 @@ export async function exportVideo(
         width,
       )
     : null;
+  // Lottie illustrations are drawn at each output frame's exact time
+  const hasLottie = project.props.some((p) => p.lottie && p.onTimeline);
+  if (hasLottie) await loadTimelineLotties(project.props);
+  let frameNo = 0;
   const nextBg = async () => {
     if (bgReader) job.bgFrame = (await bgReader.next()) ?? job.bgFrame;
-    if (propReader) job.props = resolvePropLayers(project.props, await propReader.next());
+    if (propReader || hasLottie) {
+      const moving = propReader ? await propReader.next() : new Map<string, LoadedImage>();
+      job.props = resolvePropLayers(
+        project.props,
+        addLottieFrames(moving, project.props, (firstFrame + frameNo) / o.fps),
+      );
+    }
+    frameNo++;
   };
   const frameFile = async (): Promise<Uint8Array<ArrayBuffer>> => {
     if (sequence === "png") return canvasPng(canvas);

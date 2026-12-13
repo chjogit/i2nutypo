@@ -14,6 +14,8 @@ import { usePropUiStore } from "@/store/prop-ui-store";
 import { Fold } from "./fold";
 import { TimeField } from "./time-field";
 import { probeVideo } from "@/lib/media/video-bg";
+import { lottiePoster } from "@/lib/media/prop-lottie";
+import { MAX_LOTTIE_BYTES, readLottie } from "@/lib/props/lottie-data";
 import { Tip } from "@/components/ui/tip";
 import { RightsNote } from "@/components/ui/rights-note";
 
@@ -249,6 +251,10 @@ export function PropsPanel() {
   const handleFiles = (files: FileList) => {
     setError(null);
     for (const file of Array.from(files)) {
+      if (file.type === "application/json" || /\.json$/i.test(file.name)) {
+        addLottieFile(file);
+        continue;
+      }
       const objectUrl = URL.createObjectURL(file);
       if (file.type.startsWith("video/")) {
         // A moving illustration: plays from each clip's start and loops
@@ -293,6 +299,36 @@ export function PropsPanel() {
       };
       probe.src = objectUrl;
     }
+  };
+
+  /** A Lottie animation (Bodymovin JSON): plays from each clip's start and loops, like a video. */
+  const addLottieFile = (file: File) => {
+    if (file.size > MAX_LOTTIE_BYTES) {
+      setError(`${file.name}: Lottie 파일이 너무 큽니다(30MB까지). 영상으로 바꿔 올려 주세요.`);
+      return;
+    }
+    file
+      .text()
+      .then(async (text) => {
+        const data: unknown = JSON.parse(text);
+        const info = readLottie(data);
+        const poster = info ? await lottiePoster(data) : null;
+        if (!info || !poster) throw new Error("not lottie");
+        const objectUrl = URL.createObjectURL(file);
+        urlsRef.current.add(objectUrl);
+        addProp(
+          {
+            id: newId("prop"),
+            fileName: file.name,
+            objectUrl,
+            width: info.width,
+            height: info.height,
+            lottie: { duration: info.duration, poster },
+          },
+          now(),
+        );
+      })
+      .catch(() => setError(`${file.name}: Lottie 애니메이션(JSON)이 아니거나 읽을 수 없습니다.`));
   };
 
   /** Puts a new text or shape layer on the timeline at the playhead and opens it. */
@@ -360,7 +396,7 @@ export function PropsPanel() {
             + 올리기
             <input
               type="file"
-              accept="image/*,video/*"
+              accept="image/*,video/*,.json,application/json"
               multiple
               className="sr-only"
               onChange={(e) => {
@@ -372,16 +408,17 @@ export function PropsPanel() {
         </span>
       </div>
       <p className="flex items-center gap-1.5 text-xs text-zinc-400">
-        그림·영상을 올리거나 글자·도형을 만들면 레이어로
+        그림·영상·Lottie를 올리거나 글자·도형을 만들면 레이어로
         <Tip>
           캐릭터, 소품, 스티커 같은 그림(PNG 권장)을 올리면 일러스트 1, 2, 3… 으로 쌓이고, 그림마다 아래
           타임라인에 줄이 하나씩 생깁니다. 새 그림은 재생 위치에서 4초 구간으로 시작합니다. 구간마다 나타나는
           효과와 사라지는 효과, 흔들림, 비트 움직임, 빨간 칸을 따로 정할 수 있습니다. 구간을 고르고 Delete
           키를 누르면 그 구간이 지워집니다. 영상(MP4·WebM·MOV)도 올릴 수 있고, 구간이 시작될 때 처음부터
-          재생되며 구간보다 짧으면 반복됩니다. 영상은 소리 없이 들어갑니다. 배경 전체를 영상으로 깔려면 효과
-          패널의 "배경 영상"을 쓰세요. "+ 글자"는 가사와 따로 움직이는 제목이나 문구를, "+ 도형"은
-          네모·원·세모·별·막대를 만들며, 일러스트처럼 자리와 효과를 정할 수 있습니다. 글자·도형은 새로고침하면
-          사라집니다.
+          재생되며 구간보다 짧으면 반복됩니다. 영상은 소리 없이 들어갑니다. Lottie 애니메이션(JSON)도 영상처럼
+          구간 시작부터 재생되고 반복됩니다(표현식이 든 Lottie는 그 부분이 움직이지 않을 수 있습니다). 배경
+          전체를 영상으로 깔려면 효과 패널의 "배경 영상"을 쓰세요. "+ 글자"는 가사와 따로 움직이는 제목이나
+          문구를, "+ 도형"은 네모·원·세모·별·막대를 만들며, 일러스트처럼 자리와 효과를 정할 수 있습니다.
+          글자·도형은 새로고침하면 사라집니다.
         </Tip>
       </p>
       <RightsNote what="그림·영상" />
@@ -432,6 +469,12 @@ export function PropsPanel() {
                       <td className="px-1.5 py-1">
                         {p.made ? (
                           <MadeThumb made={p.made} />
+                        ) : p.lottie ? (
+                          <img
+                            src={p.lottie.poster}
+                            alt="Lottie"
+                            className="h-7 w-7 rounded border border-zinc-800 bg-zinc-900 object-contain"
+                          />
                         ) : p.video ? (
                           <video
                             src={p.objectUrl}

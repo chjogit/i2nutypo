@@ -12,6 +12,7 @@ import { readBassEnergy } from "@/lib/audio/audio-graph";
 import { createParticles } from "@/lib/render/particles";
 import { ASPECT_RATIOS, CANVAS_SIZE, logicalSize, pixelSize } from "@/lib/render/canvas-size";
 import { previewPropVideos } from "@/lib/media/prop-video";
+import { addLottieFrames } from "@/lib/media/prop-lottie";
 import { PREVIEW_QUALITIES, useLayoutStore } from "@/store/layout-store";
 import { bpmPulseEnergy, renderFrame, steppedTime } from "@/lib/render/render-frame";
 import { resolveIllustrationImages, resolvePropLayers } from "@/lib/render/looks/image-cache";
@@ -147,7 +148,10 @@ export function Preview() {
         energy: (playback.isPlaying ? readBassEnergy(el, project.style.beatReact) : null) ?? pulse,
         animateParticles: true,
         images,
-        props: resolvePropLayers(project.props, previewPropVideos(project.props, t, playback.isPlaying)),
+        props: resolvePropLayers(
+          project.props,
+          addLottieFrames(previewPropVideos(project.props, t, playback.isPlaying), project.props, t),
+        ),
         bounds: boundsRef.current,
       });
       raf = requestAnimationFrame(tick);
