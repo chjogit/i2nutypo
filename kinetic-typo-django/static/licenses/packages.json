@@ -115,6 +115,11 @@
     "license": "MIT"
   },
   {
+    "name": "three",
+    "version": "0.187.0",
+    "license": "MIT"
+  },
+  {
     "name": "tweakpane",
     "version": "4.0.5",
     "license": "MIT"

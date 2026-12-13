@@ -4,6 +4,7 @@ import { createParticles } from "@/lib/render/particles";
 import { resolveIllustrationImages, resolvePropLayers } from "@/lib/render/looks/image-cache";
 import { previewPropVideos } from "@/lib/media/prop-video";
 import { addLottieFrames } from "@/lib/media/prop-lottie";
+import { addModelFrames } from "@/lib/media/prop-model";
 import { renderFrame, steppedTime } from "@/lib/render/render-frame";
 import { detectSections, SECTION_KINDS, type Section, type SectionKind } from "@/lib/structure/sections";
 import { formatLrcTime } from "@/lib/lyrics/parse";
@@ -150,7 +151,11 @@ function Storyboard({ sections }: { sections: readonly Section[] }) {
         images,
         props: resolvePropLayers(
           project.props,
-          addLottieFrames(previewPropVideos(project.props, t, false), project.props, t),
+          addModelFrames(
+            addLottieFrames(previewPropVideos(project.props, t, false), project.props, t),
+            project.props,
+            t,
+          ),
         ),
       });
     });

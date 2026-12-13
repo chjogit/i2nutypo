@@ -51,10 +51,10 @@ export function resolvePropLayers(
   const out: PropLayer[] = [];
   for (const p of props) {
     if (!p.onTimeline || p.clips.length === 0) continue;
-    // A made layer draws its own picture; a video or Lottie illustration draws its current frame; without one this frame it is skipped
+    // A made layer draws its own picture; a video, Lottie or 3D illustration draws its current frame; without one this frame it is skipped
     const img = p.made
       ? madeLayerImage(p.made)
-      : p.video || p.lottie
+      : p.video || p.lottie || p.model
         ? (videoFrames?.get(p.id) ?? null)
         : getImage(p.objectUrl);
     if (img) out.push({ img, clips: p.clips });

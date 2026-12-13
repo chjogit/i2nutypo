@@ -33,6 +33,7 @@ import { encodeSgi, encodeTga, SEQUENCE_EXT, type SequenceFormat } from "./image
 import { openProResWriter, type ProResWriter } from "./prores";
 import { openPropVideoReaders } from "@/lib/media/prop-video";
 import { addLottieFrames, loadTimelineLotties } from "@/lib/media/prop-lottie";
+import { addModelFrames, loadTimelineModels } from "@/lib/media/prop-model";
 import { openVideoReader, type VideoFrameReader } from "@/lib/media/video-bg";
 import { beatGridPulse } from "@/lib/beats/detect";
 import { edgeGain } from "@/lib/shorts/highlight";
@@ -160,7 +161,7 @@ async function loadImages(project: Project, signal: AbortSignal): Promise<Illust
   const want = (["background", "character", "cover"] as const).filter((k) => project.images[k]);
   // Video illustrations get their frames from a reader, not the image cache
   const wantProps = project.props.filter(
-    (p) => p.onTimeline && p.clips.length > 0 && !p.video && !p.lottie,
+    (p) => p.onTimeline && p.clips.length > 0 && !p.video && !p.lottie && !p.model,
   ).length;
   for (let i = 0; i < 50; i++) {
     const images = resolveIllustrationImages(project.images);
@@ -342,17 +343,18 @@ export async function exportVideo(
         width,
       )
     : null;
-  // Lottie illustrations are drawn at each output frame's exact time
-  const hasLottie = project.props.some((p) => p.lottie && p.onTimeline);
-  if (hasLottie) await loadTimelineLotties(project.props);
+  // Lottie and 3D illustrations are drawn at each output frame's exact time
+  const hasLottie = project.props.some((p) => (p.lottie || p.model) && p.onTimeline);
+  if (hasLottie) await Promise.all([loadTimelineLotties(project.props), loadTimelineModels(project.props)]);
   let frameNo = 0;
   const nextBg = async () => {
     if (bgReader) job.bgFrame = (await bgReader.next()) ?? job.bgFrame;
     if (propReader || hasLottie) {
       const moving = propReader ? await propReader.next() : new Map<string, LoadedImage>();
+      const at = (firstFrame + frameNo) / o.fps;
       job.props = resolvePropLayers(
         project.props,
-        addLottieFrames(moving, project.props, (firstFrame + frameNo) / o.fps),
+        addModelFrames(addLottieFrames(moving, project.props, at), project.props, at),
       );
     }
     frameNo++;
