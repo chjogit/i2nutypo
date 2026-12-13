@@ -94,9 +94,9 @@ function record(prev: Snapshot) {
  * brought back; props added since then stay. For the rest, the snapshot's
  * clips and timeline flag come back.
  */
-/** A made layer's look and picture size come back with its clips. */
+/** A made layer's look and picture size (or a 3D model's turn settings) come back with its clips. */
 const madeOf = (p: Snapshot["props"][number]) =>
-  p.made ? { made: p.made, width: p.width, height: p.height } : {};
+  p.made ? { made: p.made, width: p.width, height: p.height } : p.model ? { model: p.model } : {};
 
 function mergeProps(saved: Snapshot["props"], current: ProjectStore["props"]): ProjectStore["props"] {
   const byId = new Map(saved.map((p) => [p.id, p]));

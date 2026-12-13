@@ -13,6 +13,7 @@ import { createParticles } from "@/lib/render/particles";
 import { ASPECT_RATIOS, CANVAS_SIZE, logicalSize, pixelSize } from "@/lib/render/canvas-size";
 import { previewPropVideos } from "@/lib/media/prop-video";
 import { addLottieFrames } from "@/lib/media/prop-lottie";
+import { addModelFrames } from "@/lib/media/prop-model";
 import { PREVIEW_QUALITIES, useLayoutStore } from "@/store/layout-store";
 import { bpmPulseEnergy, renderFrame, steppedTime } from "@/lib/render/render-frame";
 import { resolveIllustrationImages, resolvePropLayers } from "@/lib/render/looks/image-cache";
@@ -150,7 +151,11 @@ export function Preview() {
         images,
         props: resolvePropLayers(
           project.props,
-          addLottieFrames(previewPropVideos(project.props, t, playback.isPlaying), project.props, t),
+          addModelFrames(
+            addLottieFrames(previewPropVideos(project.props, t, playback.isPlaying), project.props, t),
+            project.props,
+            t,
+          ),
         ),
         bounds: boundsRef.current,
       });

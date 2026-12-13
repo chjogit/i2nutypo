@@ -360,8 +360,22 @@ export interface PropAsset {
   video?: { duration: number };
   /** Set for a Lottie animation (JSON): plays from each clip's start, looping; poster is a small still for lists. */
   lottie?: { duration: number; poster: string };
+  /** Set for a 3D model (GLB / glTF): drawn by the app from its own camera, turning as set. */
+  model?: ModelLayer;
   /** Set for a layer made in the app (text or a shape) instead of an uploaded file; objectUrl is "". */
   made?: MadeLayer;
+}
+
+/** How a 3D model layer is shown; the picture is square. */
+export interface ModelLayer {
+  /** Small still for lists and lanes (data URL). */
+  poster: string;
+  /** Turns per minute around the upright axis; negative turns the other way. */
+  spin: number;
+  /** Lean towards the viewer, in degrees. */
+  tilt: number;
+  /** Gentle up-and-down float, 0..1. */
+  float: number;
 }
 
 /** Font families a text layer can use; all are bundled with the app. */

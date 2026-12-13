@@ -16,6 +16,9 @@ import { TimeField } from "./time-field";
 import { probeVideo } from "@/lib/media/video-bg";
 import { lottiePoster } from "@/lib/media/prop-lottie";
 import { MAX_LOTTIE_BYTES, readLottie } from "@/lib/props/lottie-data";
+import { MODEL_PX, modelPoster } from "@/lib/media/prop-model";
+import { MAX_MODEL_BYTES, defaultModel, isModelFile } from "@/lib/props/model-data";
+import { ModelFold } from "./model-fold";
 import { Tip } from "@/components/ui/tip";
 import { RightsNote } from "@/components/ui/rights-note";
 
@@ -230,6 +233,7 @@ export function PropsPanel() {
   const updatePropClip = useProjectStore((s) => s.updatePropClip);
   const removePropClip = useProjectStore((s) => s.removePropClip);
   const updateMadeLayer = useProjectStore((s) => s.updateMadeLayer);
+  const updateModelLayer = useProjectStore((s) => s.updateModelLayer);
   const selected = usePropUiStore((s) => s.selected);
   const select = usePropUiStore((s) => s.select);
   const [open, setOpen] = useState(true);
@@ -251,6 +255,10 @@ export function PropsPanel() {
   const handleFiles = (files: FileList) => {
     setError(null);
     for (const file of Array.from(files)) {
+      if (isModelFile(file.name)) {
+        addModelFile(file);
+        continue;
+      }
       if (file.type === "application/json" || /\.json$/i.test(file.name)) {
         addLottieFile(file);
         continue;
@@ -331,6 +339,36 @@ export function PropsPanel() {
       .catch(() => setError(`${file.name}: Lottie 애니메이션(JSON)이 아니거나 읽을 수 없습니다.`));
   };
 
+  /** A 3D model (GLB, or glTF with its buffers inside): drawn turning from the app's camera. */
+  const addModelFile = (file: File) => {
+    if (file.size > MAX_MODEL_BYTES) {
+      setError(`${file.name}: 3D 모델 파일이 너무 큽니다(50MB까지).`);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    modelPoster(objectUrl)
+      .then((poster) => {
+        urlsRef.current.add(objectUrl);
+        addProp(
+          {
+            id: newId("prop"),
+            fileName: file.name,
+            objectUrl,
+            width: MODEL_PX,
+            height: MODEL_PX,
+            model: defaultModel(poster),
+          },
+          now(),
+        );
+      })
+      .catch(() => {
+        URL.revokeObjectURL(objectUrl);
+        setError(
+          `${file.name}: 열 수 없는 3D 모델입니다. GLB 파일이나, 텍스처·버퍼가 파일 안에 든 glTF를 올려 주세요.`,
+        );
+      });
+  };
+
   /** Puts a new text or shape layer on the timeline at the playhead and opens it. */
   const addMade = (made: MadeLayer) => {
     const img = madeLayerImage(made);
@@ -396,7 +434,7 @@ export function PropsPanel() {
             + 올리기
             <input
               type="file"
-              accept="image/*,video/*,.json,application/json"
+              accept="image/*,video/*,.json,application/json,.glb,.gltf"
               multiple
               className="sr-only"
               onChange={(e) => {
@@ -408,17 +446,18 @@ export function PropsPanel() {
         </span>
       </div>
       <p className="flex items-center gap-1.5 text-xs text-zinc-400">
-        그림·영상·Lottie를 올리거나 글자·도형을 만들면 레이어로
+        그림·영상·Lottie·3D 모델을 올리거나 글자·도형을 만들면 레이어로
         <Tip>
           캐릭터, 소품, 스티커 같은 그림(PNG 권장)을 올리면 일러스트 1, 2, 3… 으로 쌓이고, 그림마다 아래
           타임라인에 줄이 하나씩 생깁니다. 새 그림은 재생 위치에서 4초 구간으로 시작합니다. 구간마다 나타나는
           효과와 사라지는 효과, 흔들림, 비트 움직임, 빨간 칸을 따로 정할 수 있습니다. 구간을 고르고 Delete
           키를 누르면 그 구간이 지워집니다. 영상(MP4·WebM·MOV)도 올릴 수 있고, 구간이 시작될 때 처음부터
           재생되며 구간보다 짧으면 반복됩니다. 영상은 소리 없이 들어갑니다. Lottie 애니메이션(JSON)도 영상처럼
-          구간 시작부터 재생되고 반복됩니다(표현식이 든 Lottie는 그 부분이 움직이지 않을 수 있습니다). 배경
-          전체를 영상으로 깔려면 효과 패널의 "배경 영상"을 쓰세요. "+ 글자"는 가사와 따로 움직이는 제목이나
-          문구를, "+ 도형"은 네모·원·세모·별·막대를 만들며, 일러스트처럼 자리와 효과를 정할 수 있습니다.
-          글자·도형은 새로고침하면 사라집니다.
+          구간 시작부터 재생되고 반복됩니다(표현식이 든 Lottie는 그 부분이 움직이지 않을 수 있습니다). 3D
+          모델(GLB, 또는 텍스처가 파일 안에 든 glTF)을 올리면 앱이 조명과 카메라를 두고 그리며, "3D 모델"
+          칸에서 회전 속도·기울기·떠오름을 정합니다. 배경 전체를 영상으로 깔려면 효과 패널의 "배경 영상"을
+          쓰세요. "+ 글자"는 가사와 따로 움직이는 제목이나 문구를, "+ 도형"은 네모·원·세모·별·막대를 만들며,
+          일러스트처럼 자리와 효과를 정할 수 있습니다. 글자·도형은 새로고침하면 사라집니다.
         </Tip>
       </p>
       <RightsNote what="그림·영상" />
@@ -469,6 +508,12 @@ export function PropsPanel() {
                       <td className="px-1.5 py-1">
                         {p.made ? (
                           <MadeThumb made={p.made} />
+                        ) : p.model ? (
+                          <img
+                            src={p.model.poster}
+                            alt="3D 모델"
+                            className="h-7 w-7 rounded border border-zinc-800 bg-zinc-900 object-contain"
+                          />
                         ) : p.lottie ? (
                           <img
                             src={p.lottie.poster}
@@ -574,6 +619,13 @@ export function PropsPanel() {
               </button>
             </span>
           </div>
+          {selProp.model && (
+            <ModelFold
+              key={selProp.id}
+              model={selProp.model}
+              onChange={(model) => updateModelLayer(selProp.id, model)}
+            />
+          )}
           {selProp.made && (
             <MadeLayerFold
               key={selProp.id}
