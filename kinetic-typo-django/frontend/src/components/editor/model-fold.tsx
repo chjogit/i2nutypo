@@ -39,6 +39,20 @@ export function ModelFold({ model, onChange }: { model: ModelLayer; onChange: (m
             onChange={(v) => onChange({ ...model, [r.key]: v })}
           />
         ))}
+        {(model.animDuration ?? 0) > 0 && (
+          <>
+            <span className={FIELD_LABEL}>움직임</span>
+            <label className="flex items-center gap-2 text-xs text-zinc-300">
+              <input
+                type="checkbox"
+                checked={model.anim !== false}
+                onChange={(e) => onChange({ ...model, anim: e.target.checked })}
+                className="accent-tide-500"
+              />
+              모델 안 애니메이션 재생 ({(model.animDuration ?? 0).toFixed(1)}초 반복)
+            </label>
+          </>
+        )}
       </div>
     </Fold>
   );

@@ -6,7 +6,7 @@
 //   ../static/css/studio.css         Tailwind styles
 //   ../static/licenses/THIRD_PARTY_NOTICES.txt  licences of the packages bundled above and of static/fonts/
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/postcss";
 import * as esbuild from "esbuild";
@@ -60,6 +60,9 @@ const studio = {
   ...shared,
   entryPoints: { studio: "src/main.tsx" },
   outdir: `${staticDir}js`,
+  // Big parts used only by some projects (three.js for 3D layers) load on first use, as chunk-*.js
+  splitting: true,
+  chunkNames: "chunks/[name]-[hash]",
   plugins: [cssOnRebuild],
 };
 const worker = {
@@ -133,6 +136,9 @@ async function writeNotices(results) {
     `${JSON.stringify(packages.map(({ name, version, license }) => ({ name, version, license })), null, 2)}\n`,
   );
 }
+
+// Chunk names carry a content hash; old ones would pile up
+await rm(`${staticDir}js/chunks`, { recursive: true, force: true });
 
 if (watch) {
   await (await esbuild.context(studio)).watch();
