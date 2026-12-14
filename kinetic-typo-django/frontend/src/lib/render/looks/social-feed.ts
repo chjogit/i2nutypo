@@ -104,6 +104,44 @@ function heartPath(
   ctx.closePath();
 }
 
+/**
+ * A round speech bubble of radius r with a short tail at its lower left. The
+ * circle leaves a gap where the tail joins, so the outline never crosses itself.
+ */
+export function bubblePath(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+): void {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0.82 * Math.PI, 2.68 * Math.PI);
+  ctx.lineTo(x - r * 1.15, y + r * 1.15);
+  ctx.closePath();
+}
+
+/** A paper plane in a box about 2r across: nose up right, wings to the left and below, a fold to the nose. */
+export function planePath(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+): void {
+  const p = (dx: number, dy: number): [number, number] => [x + dx * r, y + dy * r];
+  const nose = p(1, -1);
+  const wing = p(-1.05, -0.3);
+  const fold = p(-0.18, 0.18);
+  const tail = p(0.3, 1.05);
+  ctx.beginPath();
+  ctx.moveTo(...nose);
+  ctx.lineTo(...wing);
+  ctx.lineTo(...fold);
+  ctx.lineTo(...tail);
+  ctx.closePath();
+  ctx.moveTo(...fold);
+  ctx.lineTo(...nose);
+}
+
 function chrome(f: LookFrame, P: Post): void {
   const { ctx, style } = f;
   const { u, card } = P;
@@ -118,9 +156,10 @@ function chrome(f: LookFrame, P: Post): void {
     ctx.fillText(style.coverTitle?.trim() || "피드", card.x + u * 3.5, card.y / 2 + u * 0.5, card.w * 0.6);
     ctx.strokeStyle = ink;
     ctx.lineWidth = u * 0.45;
-    heartPath(ctx as CanvasRenderingContext2D, card.x + card.w - u * 13, card.y / 2 + u * 0.5, u * 2);
+    ctx.lineJoin = "round";
+    heartPath(ctx as CanvasRenderingContext2D, card.x + card.w - u * 12.5, card.y / 2 + u * 0.5, u * 2);
     ctx.stroke();
-    roundRect(ctx, card.x + card.w - u * 7.5, card.y / 2 - u * 1.4, u * 4, u * 3.6, u * 1);
+    planePath(ctx as CanvasRenderingContext2D, card.x + card.w - u * 5.5, card.y / 2 + u * 0.5, u * 2);
     ctx.stroke();
   }
   // Header: avatar with a color ring, name, "now", menu dots
@@ -171,21 +210,11 @@ function chrome(f: LookFrame, P: Post): void {
   ctx.strokeStyle = ink;
   ctx.lineWidth = u * 0.45;
   ctx.lineJoin = "round";
-  // Speech bubble
-  const bx = card.x + u * 12;
-  ctx.beginPath();
-  ctx.arc(bx, ay, u * 2, 0.35 * Math.PI, 2.25 * Math.PI);
-  ctx.lineTo(bx - u * 2.2, ay + u * 2.3);
-  ctx.closePath();
+  // Speech bubble, its tail at the lower left
+  bubblePath(ctx as CanvasRenderingContext2D, card.x + u * 12, ay, u * 2);
   ctx.stroke();
-  // Paper plane
-  const px = card.x + u * 19;
-  ctx.beginPath();
-  ctx.moveTo(px - u * 2, ay - u * 1.6);
-  ctx.lineTo(px + u * 2.2, ay - u * 1.8);
-  ctx.lineTo(px + u * 0.2, ay + u * 2);
-  ctx.lineTo(px - u * 0.3, ay - u * 0.2);
-  ctx.closePath();
+  // Paper plane (send), pointing up and right
+  planePath(ctx as CanvasRenderingContext2D, card.x + u * 19, ay, u * 2.1);
   ctx.stroke();
   // Bookmark
   const kx = card.x + card.w - u * 5;

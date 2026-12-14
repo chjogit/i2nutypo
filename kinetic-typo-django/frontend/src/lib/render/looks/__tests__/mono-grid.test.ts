@@ -17,6 +17,11 @@ describe("modern monochrome grid theme", () => {
     expect(THEME_CONTRAST_DEFAULTS.mono_grid.mode).toBe("color");
   });
 
+  it("leaves the inverted panel off unless the user turns it on (its hard edge read as a stray line)", () => {
+    const invert = LOOK_ELEMENTS.mono_grid.find((e) => e.id === "invert")!;
+    expect(invert.on).toBe(false);
+  });
+
   it("shows no inverted panel before the first line or when switched off", () => {
     expect(invertPanel(at(-1), 1)).toBeNull();
     expect(invertPanel({ W: 100, H: 100 }, 1)).toBeNull();
