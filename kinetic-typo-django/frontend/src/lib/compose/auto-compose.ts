@@ -19,7 +19,7 @@ import { activeMotions, MOTIONS_PER_SONG, motionNumber, THEME_MOTIONS } from "@/
 // motion, all from one seed so the same seed gives the same video again.
 
 /** Themes that look right with strong glitches. */
-const GLITCHY: readonly ThemedPresetId[] = ["digital_crt", "dark_glitch", "neon_sign"];
+const GLITCHY: readonly ThemedPresetId[] = ["digital_crt"];
 
 const between = (rand: () => number, lo: number, hi: number) => lo + (hi - lo) * rand();
 const round2 = (n: number) => Number(n.toFixed(2));

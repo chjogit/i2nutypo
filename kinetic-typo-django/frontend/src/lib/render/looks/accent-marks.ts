@@ -79,36 +79,6 @@ const brackets =
     ctx.restore();
   };
 
-/** Short focus lines bursting out around the box. */
-const burst =
-  (color: (f: LookFrame) => string, count = 18): Mark =>
-  (f, b, p, k) => {
-    const { ctx } = f;
-    const s = minSide(f);
-    const cx = (b.x0 + b.x1) / 2;
-    const cy = (b.y0 + b.y1) / 2;
-    const rx = (b.x1 - b.x0) / 2 + s * 0.03;
-    const ry = (b.y1 - b.y0) / 2 + s * 0.03;
-    const out = easeOutExpo(Math.min(1, p / 0.4));
-    const seed = f.line?.index ?? 0;
-    ctx.save();
-    ctx.strokeStyle = withAlpha(color(f), 0.9 * k);
-    ctx.lineWidth = Math.max(1.5, s * 0.005);
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + hash01(seed, i) * 0.2;
-      const len = s * (0.025 + hash01(seed, i + 40) * 0.04);
-      const d = 1 + out * 0.25;
-      const x = cx + Math.cos(a) * rx * d;
-      const y = cy + Math.sin(a) * ry * d;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
-    }
-    ctx.stroke();
-    ctx.restore();
-  };
-
 /** Four-point glints twinkling at a few spots on the box edge. */
 const glints =
   (color: (f: LookFrame) => string): Mark =>
@@ -130,58 +100,6 @@ const glints =
       ctx.quadraticCurveTo(x, y, x, y + r);
       ctx.quadraticCurveTo(x, y, x - r * 0.7, y);
       ctx.quadraticCurveTo(x, y, x, y - r);
-      ctx.fill();
-    }
-    ctx.restore();
-  };
-
-/** An oval ring widening out from the box. */
-const ring =
-  (color: (f: LookFrame) => string): Mark =>
-  (f, b, p, k) => {
-    const { ctx } = f;
-    const s = minSide(f);
-    const e = easeOutExpo(Math.min(1, p));
-    const cx = (b.x0 + b.x1) / 2;
-    const cy = (b.y0 + b.y1) / 2;
-    ctx.save();
-    ctx.strokeStyle = withAlpha(color(f), 0.8 * k * (1 - e * 0.6));
-    ctx.lineWidth = Math.max(1, s * 0.004);
-    ctx.beginPath();
-    ctx.ellipse(
-      cx,
-      cy,
-      (b.x1 - b.x0) / 2 + s * (0.03 + e * 0.08),
-      (b.y1 - b.y0) / 2 + s * (0.03 + e * 0.08),
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.stroke();
-    ctx.restore();
-  };
-
-/** Ink drops flicked off the end of the text. */
-const drops =
-  (color: (f: LookFrame) => string): Mark =>
-  (f, b, p, k) => {
-    const { ctx } = f;
-    const s = minSide(f);
-    const seed = f.line?.index ?? 0;
-    const out = easeOutExpo(Math.min(1, p / 0.25));
-    ctx.save();
-    ctx.fillStyle = withAlpha(color(f), 0.9 * k);
-    for (let i = 0; i < 9; i++) {
-      const a = -0.6 + hash01(seed, 70 + i) * 1.2;
-      const d = s * (0.02 + hash01(seed, 80 + i) * 0.09) * out;
-      ctx.beginPath();
-      ctx.arc(
-        b.x1 + Math.cos(a) * d,
-        (b.y0 + b.y1) / 2 + Math.sin(a) * d,
-        s * (0.003 + hash01(seed, 90 + i) * 0.007),
-        0,
-        Math.PI * 2,
-      );
       ctx.fill();
     }
     ctx.restore();
@@ -215,25 +133,10 @@ const text = (f: LookFrame) => f.style.textColor;
 
 const MARKS: Partial<Record<ThemedPresetId, Mark>> = {
   album_jacket: glints(() => "#ffffff"),
-  pop_cutout: underline(accent, -0.04),
-  tint_panels: brackets(accent),
   ballad_hud: brackets(text),
-  cinematic_fantasy: glints(() => "#fff4d6"),
   digital_crt: brackets(() => "#7dffb0"),
-  dark_glitch: burst(() => "#ff2d6a", 14),
-  summer_film: glints(() => "#fffbe8"),
   flat_type: underline(accent, 0),
-  eclipse_nebula: ring(second),
   mono_accent: underline(accent, -0.015),
-  vintage_paper: underline(() => "#5a3a22", -0.01),
-  pastel_dream: glints(() => "#ffffff"),
-  crimson_ink: drops(() => "#b0101c"),
-  sakura_breeze: glints(second),
-  snow_night: glints(() => "#eaf4ff"),
-  rain_window: ring(() => "#dbe9f7"),
-  manga_panel: burst(() => "#111111", 22),
-  deep_sea: ring(() => "#cfefff"),
-  neon_sign: brackets(accent),
   mono_grid: invertSweep,
   corner_mincho: glints(accent),
   giant_behind: glints(second),

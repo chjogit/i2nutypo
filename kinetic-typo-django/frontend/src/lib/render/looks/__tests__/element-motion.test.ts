@@ -29,7 +29,7 @@ describe("element motion", () => {
 
   it("never blinks an element out in the default mixed motion", () => {
     const motion: ElementMotion = { mode: "organic", amount: 0.5 };
-    for (const id of ["album_jacket.record", "neon_sign.tube", "summer_film.cloud"])
+    for (const id of ["album_jacket.record", "digital_crt.city", "mono_grid.grid"])
       for (const t of frames(0, 10)) expect(poseAt(motion, id, t).reveal).toBe(1);
   });
 

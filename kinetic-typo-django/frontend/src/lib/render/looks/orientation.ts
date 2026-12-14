@@ -7,8 +7,8 @@ import { drawVerticalLyrics, drawWordLyrics } from "./kit";
 // own layout. A theme asked for the other direction draws its lyrics with the
 // shared word block or column layout in its own colors.
 
-/** Themes whose lyrics are set in columns. */
-const VERTICAL_THEMES: ReadonlySet<LookPresetId> = new Set(["cinematic_fantasy", "crimson_ink"]);
+/** Themes whose lyrics are set in columns (none now; a line or the whole video can still ask for columns). */
+const VERTICAL_THEMES: ReadonlySet<LookPresetId> = new Set<LookPresetId>();
 
 export const themeIsVertical = (preset: LookPresetId): boolean => VERTICAL_THEMES.has(preset);
 

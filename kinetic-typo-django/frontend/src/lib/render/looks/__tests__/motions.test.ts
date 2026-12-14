@@ -24,8 +24,8 @@ describe("lyric motions", () => {
   });
 
   it("drops unknown themes and motions", () => {
-    expect(sanitizeMotionPicks({ pop_cutout: ["stamp", "nope"], nope: ["stamp"] })).toEqual({
-      pop_cutout: ["stamp"],
+    expect(sanitizeMotionPicks({ digital_crt: ["strobe", "nope"], nope: ["stamp"] })).toEqual({
+      digital_crt: ["strobe"],
     });
   });
 });

@@ -80,25 +80,10 @@ const NO_EXTRA_CALLS = new Set(["shadow", "reflect"]);
 
 const EXTRA_IDS: Record<string, string[]> = {
   album_jacket: ["rays", "giant", "shine", "marquee", "echo"],
-  pop_cutout: ["shapes", "confetti", "bursts"],
-  tint_panels: ["giant", "motes", "shine", "echo"],
   ballad_hud: ["rays", "motes", "shine", "echo"],
-  cinematic_fantasy: ["rays", "fog", "fireflies", "stars"],
   digital_crt: ["stars", "rings", "marquee", "echo"],
-  dark_glitch: ["giant", "streaks", "rings", "echo"],
-  summer_film: ["puffs", "birds", "glints", "shine"],
   flat_type: ["giant", "shapes", "marquee"],
-  eclipse_nebula: ["aurora", "rings", "meteors", "echo"],
   mono_accent: ["giant", "streaks", "marquee"],
-  vintage_paper: ["rays", "motes", "flicker"],
-  pastel_dream: ["puffs", "glints", "fireflies", "echo"],
-  crimson_ink: ["moon", "fog", "splatter"],
-  sakura_breeze: ["rays", "branch", "wind"],
-  snow_night: ["stars", "aurora", "glints", "meteors"],
-  rain_window: ["ripples", "trails", "lightning"],
-  manga_panel: ["streaks", "bursts", "sfx"],
-  deep_sea: ["marine", "fish", "jelly"],
-  neon_sign: ["signs", "rain", "sparks"],
   mono_grid: ["crop", "giant", "marquee", "shadow"],
   corner_mincho: [],
   giant_behind: [],
@@ -238,8 +223,10 @@ describe("title cards", () => {
   };
 
   it("puts the card on the lyric layer when the layers are split", () => {
-    expect(drawAt("neon_sign", 1.5, "Song", "front")).toBeGreaterThan(drawAt("neon_sign", 1.5, "", "front"));
-    expect(drawAt("neon_sign", 1.5, "Song", "back")).toBe(drawAt("neon_sign", 1.5, "", "back"));
+    expect(drawAt("digital_crt", 1.5, "Song", "front")).toBeGreaterThan(
+      drawAt("digital_crt", 1.5, "", "front"),
+    );
+    expect(drawAt("digital_crt", 1.5, "Song", "back")).toBe(drawAt("digital_crt", 1.5, "", "back"));
   });
 
   it("shows the typed title before the first line and after the last, in every theme", () => {
@@ -258,7 +245,7 @@ describe("title cards", () => {
 describe("built-in scenery", () => {
   it("paints a landscape when no picture is loaded, and can be switched off", async () => {
     const { SCENERY_THEMES } = await import("../scenery");
-    expect(SCENERY_THEMES.length).toBeGreaterThan(8);
+    expect(SCENERY_THEMES.length).toBeGreaterThan(2);
     for (const preset of SCENERY_THEMES) {
       expect(
         LOOK_ELEMENTS[preset].some((d) => d.id === "scenery"),

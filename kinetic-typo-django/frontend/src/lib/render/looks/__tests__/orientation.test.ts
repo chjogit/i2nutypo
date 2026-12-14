@@ -8,8 +8,7 @@ describe("lyric orientation", () => {
   it("follows the theme until the video or the line picks a direction", () => {
     const [line] = parseLyrics("[00:01.00] 하나 둘", opts);
     expect(effectiveOrientation("album_jacket", { lyricOrientation: "auto" }, line)).toBe("horizontal");
-    expect(effectiveOrientation("crimson_ink", { lyricOrientation: "auto" }, line)).toBe("vertical");
-    expect(effectiveOrientation("crimson_ink", { lyricOrientation: "horizontal" }, line)).toBe("horizontal");
+    expect(effectiveOrientation("album_jacket", { lyricOrientation: "vertical" }, line)).toBe("vertical");
     const own = { ...line, lineStyle: { orient: ORIENT_VERTICAL } };
     expect(effectiveOrientation("album_jacket", { lyricOrientation: "horizontal" }, own)).toBe("vertical");
   });

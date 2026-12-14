@@ -10,8 +10,8 @@ const DEFAULT_FX = defaultFxToggles();
 const line = { offsetX: 0.2, offsetY: 0, lineStyle: { glitch: 0.9, size: 1.5 } } as LyricLine;
 const tuned: StyleSettings = {
   ...DEFAULT_STYLE,
-  lookPreset: "dark_glitch",
-  lookElements: { "dark_glitch.rgb": { on: false, amount: 0.4 } },
+  lookPreset: "digital_crt",
+  lookElements: { "digital_crt.fringe": { on: false, amount: 0.4 } },
   detail: { ...DEFAULT_DETAIL, glitch: 0.1, shake: 0.8 },
 };
 

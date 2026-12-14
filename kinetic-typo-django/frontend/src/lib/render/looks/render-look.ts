@@ -2,27 +2,12 @@ import type { LookPresetId } from "@/types/project";
 import { drawBottomSubtitles, showsKineticLyrics } from "../subtitles";
 import { recordTextBounds, type Box } from "../text-bounds";
 import { balladHud } from "./ballad-hud";
-import { cinematicFantasy } from "./cinematic-fantasy";
-import { darkGlitch } from "./dark-glitch";
 import { digitalCrt } from "./digital-crt";
 import { drawIllustration, type LookFrame, type LookRenderer } from "./frame";
 import type { Ctx2D } from "../motifs";
-import { eclipseNebula } from "./eclipse-nebula";
 import { flatType } from "./flat-type";
-import { popCutout } from "./pop-cutout";
 import { lyricLookOf, type ThemedPresetId } from "./presets";
-import { summerFilm } from "./summer-film";
-import { tintPanels } from "./tint-panels";
 import { monoAccent } from "./mono-accent";
-import { vintagePaper } from "./vintage-paper";
-import { pastelDream } from "./pastel-dream";
-import { crimsonInk } from "./crimson-ink";
-import { sakuraBreeze } from "./sakura-breeze";
-import { snowNight } from "./snow-night";
-import { rainWindow } from "./rain-window";
-import { mangaPanel } from "./manga-panel";
-import { deepSea } from "./deep-sea";
-import { neonSign } from "./neon-sign";
 import { monoGrid } from "./mono-grid";
 import { drawOverlapLines } from "./overlap-layer";
 import { albumJacket } from "./album-jacket";
@@ -75,25 +60,10 @@ import {
 
 const RENDERERS: Record<Exclude<LookPresetId, "classic">, LookRenderer> = {
   album_jacket: albumJacket,
-  pop_cutout: popCutout,
-  tint_panels: tintPanels,
   ballad_hud: balladHud,
-  cinematic_fantasy: cinematicFantasy,
   digital_crt: digitalCrt,
-  dark_glitch: darkGlitch,
-  summer_film: summerFilm,
   flat_type: flatType,
-  eclipse_nebula: eclipseNebula,
   mono_accent: monoAccent,
-  vintage_paper: vintagePaper,
-  pastel_dream: pastelDream,
-  crimson_ink: crimsonInk,
-  sakura_breeze: sakuraBreeze,
-  snow_night: snowNight,
-  rain_window: rainWindow,
-  manga_panel: mangaPanel,
-  deep_sea: deepSea,
-  neon_sign: neonSign,
   mono_grid: monoGrid,
   corner_mincho: cornerMincho,
   giant_behind: giantBehind,

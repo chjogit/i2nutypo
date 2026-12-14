@@ -39,11 +39,11 @@ describe("look presets", () => {
   it("has unique ids and no longer offers classic", () => {
     const ids = LOOK_PRESETS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(isLookPresetId("dark_glitch")).toBe(true);
+    expect(isLookPresetId("digital_crt")).toBe(true);
     expect(isLookPresetId("nope")).toBe(false);
     expect(isLookPresetId("classic")).toBe(false);
     expect(ids[0]).toBe("album_jacket");
-    expect(getLookPreset("pop_cutout").palette.bgColor).toMatch(/^#[0-9a-f]{6}$/);
+    expect(getLookPreset("digital_crt").palette.bgColor).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
 
