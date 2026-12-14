@@ -71,10 +71,14 @@ uniform vec2 uWeave;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 float luma(vec3 c) { return dot(c, LUMA); }
 
+// Scales the input down before anything else (hash without sine), so pixel
+// coordinates of a 4K frame plus a frame offset keep enough float precision.
+// The old version multiplied by ~456 first: past a few seconds of song the
+// fractions rounded away and the grain turned into vertical stripes.
 float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
 }
 
 vec3 softLight(vec3 a, vec3 b) {
@@ -311,13 +315,14 @@ void main() {
   }
 
   if (uGrain > 0.0) {
-    float frame = floor(uTime * 24.0);
+    // Grain repeats after 10 s (unnoticeable) so the offset stays small
+    float frame = mod(floor(uTime * 24.0), 240.0);
     float n = hash(floor(vUv * uRes / uGrainSize) + vec2(frame * 17.0, frame * 31.0)) - 0.5;
     c += n * uGrain * 0.2 * (1.0 - 0.5 * luma(c));
   }
 
   if (uDust > 0.0) {
-    float frame = floor(uTime * 12.0);
+    float frame = mod(floor(uTime * 12.0), 997.0);
     vec2 grid = vec2(28.0 * aspect, 28.0);
     vec2 cell = floor(uv * grid);
     float h = hash(cell + frame * 7.31);
