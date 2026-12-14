@@ -60,13 +60,18 @@ describe("lyric placement", () => {
 
 describe("look elements", () => {
   it("uses defaults, honors off, and drops bad saved data", () => {
-    expect(lookElementAmount({}, "pop_cutout", "halftone")).toBeGreaterThan(0);
+    expect(lookElementAmount({}, "digital_crt", "grid")).toBeGreaterThan(0);
+    expect(lookElementAmount({ "digital_crt.grid": { on: false, amount: 1 } }, "digital_crt", "grid")).toBe(
+      0,
+    );
     expect(
-      lookElementAmount({ "pop_cutout.halftone": { on: false, amount: 1 } }, "pop_cutout", "halftone"),
-    ).toBe(0);
-    expect(sanitizeLookElements({ a: { on: true, amount: 3 }, b: { on: "x", amount: 1 }, c: null })).toEqual({
-      a: { on: true, amount: 1 },
-    });
+      sanitizeLookElements({
+        "digital_crt.grid": { on: true, amount: 3 },
+        "digital_crt.city": { on: "x", amount: 1 },
+        "digital_crt.scan": null,
+        "neon_sign.tubes": { on: true, amount: 1 },
+      }),
+    ).toEqual({ "digital_crt.grid": { on: true, amount: 1 } });
   });
 });
 

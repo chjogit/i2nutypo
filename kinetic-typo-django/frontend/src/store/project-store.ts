@@ -348,7 +348,12 @@ function restoreProject(persisted: unknown, current: ProjectStore): ProjectStore
       albumLp: sanitizeAlbumLp(p.style?.albumLp),
       detail: sanitizeDetail(p.style?.detail),
       styleMode: "custom",
-      lookPreset: isLookPresetId(p.style?.lookPreset) ? p.style.lookPreset : current.style.lookPreset,
+      // Saves from a removed theme open with the default album jacket theme
+      lookPreset: isLookPresetId(p.style?.lookPreset)
+        ? p.style.lookPreset
+        : p.style?.lookPreset === undefined
+          ? current.style.lookPreset
+          : DEFAULT_STYLE_THEME,
       mixLooks: sanitizeMixLooks(p.style?.mixLooks),
       lyricLook: isThemedPresetId(p.style?.lyricLook) ? p.style.lyricLook : null,
       themeClips: sanitizeThemeClips(p.style?.themeClips),

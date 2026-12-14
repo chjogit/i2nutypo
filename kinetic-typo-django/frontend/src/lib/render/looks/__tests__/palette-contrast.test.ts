@@ -33,8 +33,8 @@ describe("theme list order", () => {
       "album_jacket",
       "digital_crt",
       "flat_type",
-      "pop_cutout",
-      "snow_night",
+      "mono_grid",
+      "three_line",
     ]);
     expect(LOOK_PRESETS_LISTED).toHaveLength(LOOK_PRESETS.length);
     expect(new Set(LOOK_PRESETS_LISTED.map((p) => p.id)).size).toBe(LOOK_PRESETS.length);

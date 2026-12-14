@@ -10,8 +10,6 @@ type Pulse = "edge" | "bars";
 
 const KIND: Partial<Record<ThemedPresetId, Pulse>> = {
   digital_crt: "bars",
-  neon_sign: "bars",
-  dark_glitch: "bars",
 };
 
 function edgeGlow(f: LookFrame, k: number, color: string): void {

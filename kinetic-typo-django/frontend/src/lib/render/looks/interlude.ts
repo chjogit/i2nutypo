@@ -21,13 +21,7 @@ const DOT: Partial<Record<ThemedPresetId, Dot>> = {
   mono_grid: "square",
   char_tiles: "square",
   scrapbook_diary: "heart",
-  dark_glitch: "square",
-  manga_panel: "square",
   ballad_hud: "diamond",
-  tint_panels: "diamond",
-  eclipse_nebula: "diamond",
-  pastel_dream: "heart",
-  pop_cutout: "heart",
 };
 
 function dot(f: LookFrame, kind: Dot, x: number, y: number, r: number): void {

@@ -45,7 +45,7 @@ function fakeCtx(): { ctx: Ctx2D; draws: () => number; images: unknown[] } {
 }
 
 /** Total looks offered (album jacket took the retired classic look's place). */
-const EXPECTED_LOOKS = 29;
+const EXPECTED_LOOKS = 14;
 
 const lines = parseLyrics("[00:01.00] 君が いない 夜\n[00:03.00] 光の 中で", {
   duration: 10,
@@ -102,31 +102,31 @@ describe("look presets", () => {
 describe("theme mixing", () => {
   it("keeps known themed ids only, without repeats, at most two", () => {
     expect(
-      sanitizeMixLooks(["flat_type", "classic", "flat_type", "nope", "summer_film", "dark_glitch"]),
-    ).toEqual(["flat_type", "summer_film"]);
+      sanitizeMixLooks(["flat_type", "classic", "flat_type", "nope", "mono_grid", "ballad_hud"]),
+    ).toEqual(["flat_type", "mono_grid"]);
     expect(sanitizeMixLooks("flat_type")).toEqual([]);
   });
 
   it("applies scene elements to the background theme and lyric elements to the lyric theme", () => {
-    const style = { lookPreset: "pop_cutout" as const, mixLooks: ["flat_type" as const], lyricLook: null };
+    const style = { lookPreset: "digital_crt" as const, mixLooks: ["flat_type" as const], lyricLook: null };
     const def = (p: ThemedPresetId, id: string) => LOOK_ELEMENTS[p].find((d) => d.id === id)!;
-    expect(elementInEffect(style, "pop_cutout", def("pop_cutout", "wash"))).toBe(true);
+    expect(elementInEffect(style, "digital_crt", def("digital_crt", "wash"))).toBe(true);
     expect(elementInEffect(style, "flat_type", def("flat_type", "flip"))).toBe(false);
     expect(elementInEffect(style, "flat_type", def("flat_type", "stripes"))).toBe(true);
     expect(elementInEffect(style, "flat_type", def("flat_type", "slam"))).toBe(false);
     const lyr = { ...style, lyricLook: "flat_type" as const };
     expect(lyricLookOf(lyr)).toBe("flat_type");
     expect(elementInEffect(lyr, "flat_type", def("flat_type", "slam"))).toBe(true);
-    expect(elementInEffect(lyr, "pop_cutout", def("pop_cutout", "pop"))).toBe(false);
+    expect(elementInEffect(lyr, "digital_crt", def("digital_crt", "fringe"))).toBe(false);
     // A lyric theme that is no longer picked falls back to the background theme
-    expect(lyricLookOf({ ...lyr, mixLooks: [] })).toBe("pop_cutout");
+    expect(lyricLookOf({ ...lyr, mixLooks: [] })).toBe("digital_crt");
   });
 
   it("draws a mixed theme's elements, and nothing when they are all off", () => {
-    const base = { ...DEFAULT_STYLE, lookPreset: "pop_cutout" as const };
+    const base = { ...DEFAULT_STYLE, lookPreset: "digital_crt" as const };
     const plain = draw(base);
-    const mixes: ThemedPresetId[] = ["eclipse_nebula", "summer_film"];
-    const allOff = { ...off("eclipse_nebula"), ...off("summer_film") };
+    const mixes: ThemedPresetId[] = ["ballad_hud", "mono_grid"];
+    const allOff = { ...off("ballad_hud"), ...off("mono_grid") };
     expect(draw({ ...base, mixLooks: mixes, lookElements: allOff })).toBe(plain);
     expect(draw({ ...base, mixLooks: mixes })).toBeGreaterThan(plain);
   });
@@ -136,10 +136,10 @@ describe("theme mixing", () => {
     const base = {
       ...DEFAULT_STYLE,
       motionStyle: "theme" as const,
-      lookPreset: "summer_film" as const,
-      mixLooks: ["dark_glitch" as const],
+      lookPreset: "digital_crt" as const,
+      mixLooks: ["ballad_hud" as const],
     };
-    expect(draw({ ...base, lyricLook: "dark_glitch" })).not.toBe(draw(base));
+    expect(draw({ ...base, lyricLook: "ballad_hud" })).not.toBe(draw(base));
   });
 
   it("can mix any theme with two others", () => {
@@ -171,11 +171,11 @@ describe("theme mixing", () => {
 
   it("goes back to the default theme when every theme is unpicked", () => {
     const store = useProjectStore.getState();
-    store.applyLookPreset("pop_cutout");
-    store.toggleTheme("deep_sea");
+    store.applyLookPreset("digital_crt");
+    store.toggleTheme("mono_grid");
     store.setLookElement("vinyl", { on: false }, "album_jacket");
-    useProjectStore.getState().toggleTheme("pop_cutout");
-    useProjectStore.getState().toggleTheme("deep_sea");
+    useProjectStore.getState().toggleTheme("digital_crt");
+    useProjectStore.getState().toggleTheme("mono_grid");
     const st = useProjectStore.getState().style;
     expect(st.lookPreset).toBe(DEFAULT_STYLE.lookPreset);
     expect(st.mixLooks).toEqual([]);
