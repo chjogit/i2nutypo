@@ -1,3 +1,8 @@
+import { auraGradient } from "./aura-gradient";
+import { risoPrint } from "./riso-print";
+import { cityNightDrive } from "./city-night-drive";
+import { notebookDiary } from "./notebook-diary";
+import { y2kChrome } from "./y2k-chrome";
 import type { LookPresetId } from "@/types/project";
 import { drawBottomSubtitles, showsKineticLyrics } from "../subtitles";
 import { recordTextBounds, type Box } from "../text-bounds";
@@ -90,6 +95,11 @@ const RENDERERS: Record<Exclude<LookPresetId, "classic">, LookRenderer> = {
   deep_sea: deepSea,
   neon_sign: neonSign,
   mono_grid: monoGrid,
+  aura_gradient: auraGradient,
+  riso_print: risoPrint,
+  city_night_drive: cityNightDrive,
+  notebook_diary: notebookDiary,
+  y2k_chrome: y2kChrome,
   chat_room: chatRoom,
   social_feed: socialFeed,
   desktop_screen: desktopScreen,

@@ -149,6 +149,11 @@ export type LookPresetId =
   | "deep_sea"
   | "neon_sign"
   | "mono_grid"
+  | "aura_gradient"
+  | "riso_print"
+  | "city_night_drive"
+  | "notebook_diary"
+  | "y2k_chrome"
   | "chat_room"
   | "social_feed"
   | "desktop_screen";

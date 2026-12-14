@@ -18,7 +18,7 @@ import {
 import { createGifWriter, gifDelayMs, gifSize, type GifFps, type GifSize } from "./gif";
 import { filterBackground } from "@/lib/render/bg-filter";
 import type { Project } from "@/types/project";
-import { ensureKineticFonts } from "@/lib/render/kinetic/fonts";
+import { ensureKineticFonts, ensureStyleFonts } from "@/lib/render/kinetic/fonts";
 import { motionStyleOf } from "@/lib/render/kinetic/styles";
 import { CANVAS_SIZE } from "@/lib/render/canvas-size";
 import { createParticles } from "@/lib/render/particles";
@@ -261,6 +261,7 @@ export async function renderStillFrame(
       : sourceProject;
   const { width, height, scale, base } = outputSize(project.style.aspectRatio, o.quality);
   if (motionStyleOf(project.style)) await ensureKineticFonts(project.lyricsText, project.style.lyricFont);
+  await ensureStyleFonts(project.style, project.lyricsText);
   await document.fonts.ready;
   const images = await loadImages(project, o.signal);
   const t = Math.max(0, o.time);
@@ -345,6 +346,7 @@ export async function exportVideo(
 
   // The motion styles' type (Pretendard, Inter, Noto) is loaded for every glyph of the lyrics first
   if (motionStyleOf(project.style)) await ensureKineticFonts(project.lyricsText, project.style.lyricFont);
+  await ensureStyleFonts(project.style, project.lyricsText);
   await document.fonts.ready;
   const images = await loadImages(project, o.signal);
   const props = resolvePropLayers(project.props);

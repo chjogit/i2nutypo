@@ -298,6 +298,22 @@ export interface WordLyricsOptions {
   /** Extra space between characters, as a share of size. */
   tracking?: number;
   maxRows?: number;
+  /** Italic lean as a horizontal shear (0.2 leans about 11 degrees). */
+  skew?: number;
+  /** Paints under each shown word, in the word's own space (x from -width/2, baseline at 0). */
+  under?: (ctx: LookFrame["ctx"], w: WordPaint) => void;
+  /** Each word's fill: a color, or a gradient made in the word's own space. */
+  fill?: (ctx: LookFrame["ctx"], w: WordPaint) => string | CanvasGradient;
+}
+
+/** One word as a theme hook sees it while the kit draws it. */
+export interface WordPaint {
+  text: string;
+  width: number;
+  size: number;
+  accent: boolean;
+  /** Seconds since the word was sung (negative before). */
+  elapsed: number;
 }
 
 /** Word-by-word lyric block that wraps, shrinks and stays on screen; used by the kit themes. */
@@ -390,6 +406,13 @@ export function drawWordLyrics(f: LookFrame, o: WordLyricsOptions): void {
         ctx.globalAlpha = a;
         ctx.translate(x + it.w / 2 + dx, base + dy);
         if (scale !== 1) ctx.scale(scale, scale);
+        if (o.skew) ctx.transform(1, 0, -o.skew, 1, 0, 0);
+        const paint: WordPaint = { text: shown, width: it.w, size, accent: it.accent, elapsed: it.e };
+        if (o.under) {
+          ctx.save();
+          o.under(ctx, paint);
+          ctx.restore();
+        }
         if (o.glow) {
           ctx.shadowColor = o.glow[0];
           ctx.shadowBlur = size * o.glow[1];
@@ -399,7 +422,7 @@ export function drawWordLyrics(f: LookFrame, o: WordLyricsOptions): void {
           ctx.strokeStyle = o.stroke[0];
           ctx.strokeText(shown, -it.w / 2, 0);
         }
-        ctx.fillStyle = it.accent ? o.accentColor : o.color;
+        ctx.fillStyle = o.fill ? o.fill(ctx, paint) : it.accent ? o.accentColor : o.color;
         ctx.fillText(shown, -it.w / 2, 0);
         ctx.restore();
       }

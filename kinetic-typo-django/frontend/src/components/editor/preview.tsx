@@ -23,7 +23,7 @@ import { previewVideoFrame } from "@/lib/media/video-bg";
 import { beatGridPulse } from "@/lib/beats/detect";
 import { usePlaybackStore } from "@/store/playback-store";
 import { useProjectStore } from "@/store/project-store";
-import { ensureKineticFonts, kineticFontsReady } from "@/lib/render/kinetic/fonts";
+import { ensureKineticFonts, ensureStyleFonts, kineticFontsReady } from "@/lib/render/kinetic/fonts";
 import { motionStyleOf } from "@/lib/render/kinetic/styles";
 import { IllustrationOverlay } from "./illustration-overlay";
 import { NumberPanel } from "./number-panel";
@@ -89,6 +89,8 @@ export function Preview() {
         return;
       }
       const project = useProjectStore.getState();
+      // The theme's own faces load in the background (once per family)
+      void ensureStyleFonts(project.style, project.lyricsText);
       // A motion style draws only once its fonts are in, so no fallback face ever flashes
       if (motionStyleOf(project.style) && !kineticFontsReady()) {
         void ensureKineticFonts(project.lyricsText, project.style.lyricFont);

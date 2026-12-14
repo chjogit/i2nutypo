@@ -448,6 +448,47 @@ export const THEME_EXTRAS: Partial<Record<ThemedPresetId, ThemeExtras>> = {
       }),
     lyrics: (f, draw) => blockShadow(f, amt(f, "shadow"), withAlpha(f.style.secondaryColor, 0.6), draw),
   },
+  aura_gradient: {
+    front: (f) => drawGlints(f, amt(f, "glints"), "#ffffff"),
+    lyrics: (f, draw) => echo(f, draw, { x: 0, y: 1 }),
+  },
+  riso_print: {
+    back: (f) => drawGiantWord(f, amt(f, "giant"), f.style.accentColor, { outline: true }),
+    front: (f) =>
+      drawBursts(f, amt(f, "bursts"), [f.style.accentColor, f.style.secondaryColor, f.style.textColor]),
+    lyrics: (f, draw) => blockShadow(f, amt(f, "shadow"), withAlpha(f.style.secondaryColor, 0.9), draw),
+  },
+  city_night_drive: {
+    back: (f) => {
+      drawStarField(f, amt(f, "stars"), f.style.textColor, 0.5);
+      drawWetReflection(f, amt(f, "reflect"), 0.82);
+    },
+    front: (f) => {
+      drawSpeedStreaks(f, amt(f, "streaks"), f.style.secondaryColor);
+      drawMarquee(f, amt(f, "marquee"), {
+        y: 0.92,
+        band: f.style.accentColor,
+        ink: f.style.bgColor,
+        angle: -0.03,
+        font: f.style.mainFont,
+        speed: 1,
+      });
+    },
+  },
+  notebook_diary: {
+    back: (f) => {
+      drawFloatingShapes(f, amt(f, "shapes"), [f.style.accentColor, f.style.secondaryColor]);
+      drawDustMotes(f, amt(f, "motes"), f.style.textColor);
+    },
+    front: (f) => drawGlints(f, amt(f, "glints"), f.style.accentColor),
+  },
+  y2k_chrome: {
+    back: (f) => {
+      drawParticles(f, "bubble", amt(f, "bubbles"), f.style.secondaryColor);
+      drawPulseRings(f, amt(f, "rings"), f.style.secondaryColor);
+    },
+    front: (f) => drawGlints(f, amt(f, "glints"), "#ffffff"),
+  },
   neon_sign: {
     back: (f) => {
       drawNeonSigns(f);

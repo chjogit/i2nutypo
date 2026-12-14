@@ -24,3 +24,21 @@ export function withAlpha(hex: string, alpha: number): string {
   const n = m ? parseInt(m[1], 16) : 0xffffff;
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${clamp01(alpha).toFixed(3)})`;
 }
+
+/** Mixes two #rrggbb colors (t = 0 gives a, 1 gives b). */
+export function mixHex(a: string, b: string, t: number): string {
+  const p = (h: string) => {
+    const v = h.replace("#", "");
+    const n = v.length === 3 ? v.replace(/(.)/g, "$1$1") : v.slice(0, 6);
+    const x = parseInt(n, 16);
+    return Number.isNaN(x) ? [0, 0, 0] : [(x >> 16) & 255, (x >> 8) & 255, x & 255];
+  };
+  const [ar, ag, ab] = p(a);
+  const [br, bg, bb] = p(b);
+  const k = Math.min(1, Math.max(0, t));
+  const c = (u: number, v: number) =>
+    Math.round(u + (v - u) * k)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${c(ar, br)}${c(ag, bg)}${c(ab, bb)}`;
+}
