@@ -92,6 +92,11 @@ export interface LookRenderer {
   scene: (f: LookFrame) => void;
   /** Lyric text; also used alone for the transparent text layer. */
   lyrics: (f: LookFrame) => void;
+  /**
+   * Lyric text drawn after the illustrations set in front of the lyrics, so they
+   * never cover it (a small line under a giant word). Only for the lyric theme.
+   */
+  over?: (f: LookFrame) => void;
   /** Additive scene layers (no background or character), drawn when the theme is mixed into another. */
   decor?: (f: LookFrame) => void;
   /** Screen effects over everything except the bottom subtitles. */

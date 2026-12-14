@@ -336,8 +336,8 @@ export const LOOK_PRESETS: readonly LookPreset[] = [
   {
     id: "giant_behind",
     emoji: "🅰️",
-    label: "캐릭터 뒤 큰 글자",
-    description: "배경과 캐릭터 사이에 화면보다 큰 단어 하나가 은은하게 빛나고, 줄 전체는 아래에 작게 부르는 대로 칠해짐",
+    label: "큰 단어 가사",
+    description: "화면보다 큰 단어 하나가 글자씩 떨어지고, 줄 전체는 아래에 작게 칠해짐. 일러스트 칸에서 '가사 앞에 놓기'를 켜면 캐릭터가 큰 단어 앞에 섬",
     palette: {
       bgColor: "#0e1220",
       textColor: "#ffffff",
@@ -975,8 +975,8 @@ export const LOOK_ELEMENTS: Record<ThemedPresetId, readonly LookElementDef[]> = 
     xt(ov("wipe", "줄 바뀔 때 전환", 0.6, false)),
   ],
   giant_behind: [
-    sc("giant", "캐릭터 뒤 큰 단어", 0.8),
-    sc("glow", "큰 단어 빛", 0.5),
+    ly("giant", "큰 단어 진하게", 0.8),
+    ly("glow", "큰 단어 빛", 0.3),
     ly("small", "아래 가사 진하게", 0.8),
     ov("vignette", "가장자리 어둡게", 0.5),
     ov("grain", "필름 그레인", 0.3),

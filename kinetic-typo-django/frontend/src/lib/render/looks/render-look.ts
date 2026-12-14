@@ -175,6 +175,7 @@ export function renderLookFrame(
       drawAmbient(f, 1);
       drawProps(f, true);
     });
+    at("lyrics", () => drawOver(lyr.r, lyr.f));
     ctx.restore();
   } else {
     // Fill first so the beat shake never uncovers the previous frame at the edges
@@ -209,6 +210,7 @@ export function renderLookFrame(
         drawAmbient(f, 1);
         drawProps(f, true);
       });
+      at("lyrics", () => drawOver(lyr.r, lyr.f));
     }
     THEME_EXTRAS[f.preset]?.front?.(f);
     for (const m of mixes) mixedExtra(ctx, () => THEME_EXTRAS[m.f.preset]?.front?.(m.f));
@@ -293,6 +295,15 @@ function drawScene(r: LookRenderer, f: LookFrame): void {
   };
   r.scene({ ...f, beforeCharacter: once });
   once();
+}
+
+/** The lyric theme's text that stays over the front illustrations, moved like the lyrics. */
+function drawOver(r: LookRenderer, f: LookFrame): void {
+  if (!r.over || !showsKineticLyrics(f.subtitles)) return;
+  f.ctx.save();
+  f.ctx.translate(f.lyricShift.x, f.lyricShift.y);
+  r.over(f);
+  f.ctx.restore();
 }
 
 /**

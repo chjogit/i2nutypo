@@ -472,7 +472,7 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
         mixLooks: [],
         lyricLook: "giant_behind",
         condition: "default",
-        note: "캐릭터 뒤로 크게 깔린 한 단어",
+        note: "화면보다 크게 깔린 한 단어와 작은 가사",
       },
     ],
   },

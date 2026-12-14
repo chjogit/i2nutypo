@@ -5,9 +5,10 @@ import { withAlpha } from "./noise";
 import { layLine } from "./screen-kit";
 import { drawSung } from "./text-kit";
 
-// Giant word behind: background, then one word of the line set larger than the
-// frame with a soft glow, then the character in front of it. The whole line runs
-// small and thin along the bottom, filling in as it is sung.
+// Giant word: one word of the line set larger than the frame, its letters
+// dropping in one by one, and the whole line small along the bottom, filling in
+// as it is sung. Whether an illustration stands in front of the word or behind
+// it is the illustration's own "in front of the lyrics" setting.
 
 /** The word to blow up: the first marked word, else the longest one. */
 export function giantWordOf(line: LyricLine): string {
@@ -65,12 +66,21 @@ function drawGiant(f: LookFrame, amount: number): void {
 
 function scene(f: LookFrame): void {
   drawBackdrop(f, "", gradientFallback(f.style.bgColor, f.style.secondaryColor));
-  const giant = amt(f, "giant");
-  if (giant > 0) drawGiant(f, giant);
   drawCharacterLayer(f, { bounce: f.energy * 0.2, tilt: 0 });
 }
 
 function lyrics(f: LookFrame): void {
+  const line = f.line;
+  if (!line) return;
+  // The giant word is part of the lyrics, so an illustration set "in front of the
+  // lyrics" in the illustration panel stands in front of it, and one left behind them
+  // sits behind it: the user picks the order per illustration
+  // Always drawn; the element only sets how strongly it shows
+  drawGiant(f, amt(f, "giant"));
+}
+
+/** The whole line, small along the bottom: drawn over the front illustrations so it always reads. */
+function over(f: LookFrame): void {
   const line = f.line;
   if (!line) return;
   // The line always shows; the element only sets how strongly it reads
@@ -108,4 +118,4 @@ function overlay(f: LookFrame): void {
   drawGrain(f, 0.5 * amt(f, "grain"), true);
 }
 
-export const giantBehind: LookRenderer = { scene, lyrics, overlay };
+export const giantBehind: LookRenderer = { scene, lyrics, over, overlay };
