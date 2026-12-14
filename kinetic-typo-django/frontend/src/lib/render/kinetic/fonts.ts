@@ -1,5 +1,5 @@
 import type { StyleSettings } from "@/types/project";
-import { ensureLyricFont } from "@/lib/fonts/catalog";
+import { ensureLyricFont, findLyricFont } from "@/lib/fonts/catalog";
 
 // Type for the kinetic engine. Every family here is served from static/fonts
 // (frontend/scripts/vendor-fonts.mjs), so no system font (Malgun Gothic,
@@ -48,4 +48,36 @@ export function ensureKineticFonts(sample = "가あA", lyricFont = ""): Promise<
       ready = true;
     });
   return pending;
+}
+
+/** Bundled families named anywhere in the theme's font stacks (mainFont, accentFont). */
+export function styleFontFamilies(style: Pick<StyleSettings, "mainFont" | "accentFont">): string[] {
+  const out = new Set<string>();
+  for (const stack of [style.mainFont, style.accentFont]) {
+    for (const part of stack.split(",")) {
+      const family = part.trim().replace(/^['"]|['"]$/g, "");
+      if (family && findLyricFont(family)) out.add(family);
+    }
+  }
+  return [...out];
+}
+
+const styleFamiliesAsked = new Set<string>();
+
+/**
+ * Loads the theme's own faces (a handwriting or poster font), which are not in the
+ * kinetic stack: their stylesheets are added only when asked for. Each family is asked
+ * for once; the canvas draws a fallback until it arrives and picks it up on the next redraw.
+ */
+export function ensureStyleFonts(
+  style: Pick<StyleSettings, "mainFont" | "accentFont">,
+  sample = "가あA",
+): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
+  const fresh = styleFontFamilies(style).filter((family) => !styleFamiliesAsked.has(family));
+  if (fresh.length === 0) return Promise.resolve();
+  for (const family of fresh) styleFamiliesAsked.add(family);
+  const text = sample.slice(0, 4000) || "가あA";
+  // Every weight: theme drawing uses weights (700, 800) other than the lyric picker's 400 and heaviest
+  return Promise.all(fresh.map((family) => ensureLyricFont(family, text, true))).then(() => undefined);
 }

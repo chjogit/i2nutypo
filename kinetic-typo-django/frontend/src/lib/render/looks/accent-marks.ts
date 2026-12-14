@@ -235,6 +235,11 @@ const MARKS: Partial<Record<ThemedPresetId, Mark>> = {
   deep_sea: ring(() => "#cfefff"),
   neon_sign: brackets(accent),
   mono_grid: invertSweep,
+  corner_mincho: glints(accent),
+  giant_behind: glints(second),
+  char_tiles: brackets(accent),
+  scrapbook_diary: underline(accent, -0.02),
+  three_line: glints(text),
 };
 
 /** Themes that mark accented words. */

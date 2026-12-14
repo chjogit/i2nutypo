@@ -1,12 +1,5 @@
 import { amt, lineExit, minSide, type LookFrame } from "./frame";
-import {
-  drawFireflies,
-  drawGodRays,
-  drawPuffClouds,
-  drawRipples,
-  drawSchool,
-  drawShootingStars,
-} from "./extras";
+import { drawFireflies, drawGodRays, drawRipples, drawShootingStars } from "./extras";
 import { drawParticles } from "./kit";
 import { withAlpha } from "./noise";
 
@@ -126,8 +119,6 @@ function paint(f: LookFrame, kind: KeywordKind, a: number): void {
       drawGodRays(f, a * 0.8, "#fff1c4", { x: 0.85, y: -0.1 }, 6, Math.PI * 0.65, 1);
       break;
     case "sky":
-      drawPuffClouds(f, a * 0.7, "#ffffff", [0.05, 0.25]);
-      drawSchool(f, a, "#ffffff", "bird");
       drawFireflies(f, a * 0.3, "#ffffff", [0.05, 0.4]);
       break;
   }

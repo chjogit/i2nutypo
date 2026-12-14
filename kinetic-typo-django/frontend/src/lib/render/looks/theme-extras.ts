@@ -448,6 +448,12 @@ export const THEME_EXTRAS: Partial<Record<ThemedPresetId, ThemeExtras>> = {
       }),
     lyrics: (f, draw) => blockShadow(f, amt(f, "shadow"), withAlpha(f.style.secondaryColor, 0.6), draw),
   },
+  // The own-lyric themes carry only the shared extras
+  corner_mincho: {},
+  giant_behind: {},
+  char_tiles: {},
+  scrapbook_diary: {},
+  three_line: {},
   neon_sign: {
     back: (f) => {
       drawNeonSigns(f);

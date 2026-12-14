@@ -100,6 +100,11 @@ const EXTRA_IDS: Record<string, string[]> = {
   deep_sea: ["marine", "fish", "jelly"],
   neon_sign: ["signs", "rain", "sparks"],
   mono_grid: ["crop", "giant", "marquee", "shadow"],
+  corner_mincho: [],
+  giant_behind: [],
+  char_tiles: [],
+  scrapbook_diary: [],
+  three_line: [],
   // The screen themes carry only the shared hit and pattern extras
   chat_room: [],
   social_feed: [],

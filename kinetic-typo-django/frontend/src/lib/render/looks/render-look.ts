@@ -26,10 +26,15 @@ import { neonSign } from "./neon-sign";
 import { monoGrid } from "./mono-grid";
 import { drawOverlapLines } from "./overlap-layer";
 import { albumJacket } from "./album-jacket";
+import { cornerMincho } from "./corner-mincho";
+import { giantBehind } from "./giant-behind";
+import { charTiles } from "./char-tiles";
+import { scrapbookDiary } from "./scrapbook-diary";
+import { threeLine } from "./three-line";
 import { chatRoom } from "./chat-room";
 import { socialFeed } from "./social-feed";
 import { desktopScreen } from "./desktop-screen";
-import { SCREEN_THEMES } from "./screen-kit";
+import { OWN_LYRIC_THEMES, SCREEN_THEMES } from "./screen-kit";
 import { drawProps } from "./props";
 import { applyMotion, motionForLine } from "./motions";
 import { applyColorFilter } from "./color-filter";
@@ -90,6 +95,11 @@ const RENDERERS: Record<Exclude<LookPresetId, "classic">, LookRenderer> = {
   deep_sea: deepSea,
   neon_sign: neonSign,
   mono_grid: monoGrid,
+  corner_mincho: cornerMincho,
+  giant_behind: giantBehind,
+  char_tiles: charTiles,
+  scrapbook_diary: scrapbookDiary,
+  three_line: threeLine,
   chat_room: chatRoom,
   social_feed: socialFeed,
   desktop_screen: desktopScreen,
@@ -165,6 +175,7 @@ export function renderLookFrame(
       drawAmbient(f, 1);
       drawProps(f, true);
     });
+    at("lyrics", () => drawOver(lyr.r, lyr.f));
     ctx.restore();
   } else {
     // Fill first so the beat shake never uncovers the previous frame at the edges
@@ -199,6 +210,7 @@ export function renderLookFrame(
         drawAmbient(f, 1);
         drawProps(f, true);
       });
+      at("lyrics", () => drawOver(lyr.r, lyr.f));
     }
     THEME_EXTRAS[f.preset]?.front?.(f);
     for (const m of mixes) mixedExtra(ctx, () => THEME_EXTRAS[m.f.preset]?.front?.(m.f));
@@ -283,6 +295,15 @@ function drawScene(r: LookRenderer, f: LookFrame): void {
   };
   r.scene({ ...f, beforeCharacter: once });
   once();
+}
+
+/** The lyric theme's text that stays over the front illustrations, moved like the lyrics. */
+function drawOver(r: LookRenderer, f: LookFrame): void {
+  if (!r.over || !showsKineticLyrics(f.subtitles)) return;
+  f.ctx.save();
+  f.ctx.translate(f.lyricShift.x, f.lyricShift.y);
+  r.over(f);
+  f.ctx.restore();
 }
 
 /**
@@ -439,13 +460,13 @@ function drawOnSurface(
 
 /** True when a motion style draws this frame's line (across; columns stay with the theme). */
 function kineticDraws(f: LookFrame): boolean {
-  if (SCREEN_THEMES.has(f.preset)) return false;
+  if (OWN_LYRIC_THEMES.has(f.preset)) return false;
   return !!motionStyleOf(f.style) && effectiveOrientation(f.preset, f.style, f.line) === "horizontal";
 }
 
 /** The motion style's lyrics, or the theme's own (in the direction picked) when none draws them. */
 function kineticOr(r: LookRenderer, f: LookFrame, part: KineticPart = "all"): (g: LookFrame) => void {
-  if (SCREEN_THEMES.has(f.preset)) return r.lyrics;
+  if (OWN_LYRIC_THEMES.has(f.preset)) return r.lyrics;
   const def = motionStyleOf(f.style);
   if (!def || !kineticDraws(f)) return orientedLyrics(r, f);
   return (g) => drawKineticLyrics(g, def, part);
@@ -456,7 +477,7 @@ function withMotion(f: LookFrame, make: (g: LookFrame) => () => void): () => voi
   const draw = make(f);
   const line = f.line;
   // A motion style moves each piece itself, coming in and leaving; no whole-line motion over it
-  if (!line || kineticDraws(f) || SCREEN_THEMES.has(f.preset)) return draw;
+  if (!line || kineticDraws(f) || OWN_LYRIC_THEMES.has(f.preset)) return draw;
   const motion = motionForLine(f.style, line);
   const exits = f.style.exitMotion !== false;
   if (!motion && !exits) return draw;

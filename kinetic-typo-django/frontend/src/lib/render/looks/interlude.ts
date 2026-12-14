@@ -19,6 +19,8 @@ const DOT: Partial<Record<ThemedPresetId, Dot>> = {
   flat_type: "square",
   mono_accent: "square",
   mono_grid: "square",
+  char_tiles: "square",
+  scrapbook_diary: "heart",
   dark_glitch: "square",
   manga_panel: "square",
   ballad_hud: "diamond",

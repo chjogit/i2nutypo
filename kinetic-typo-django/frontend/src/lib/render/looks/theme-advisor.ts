@@ -435,6 +435,111 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     ],
   },
   {
+    id: "corner_mincho",
+    bpmRange: [60, 130, 92],
+    energy: 0.4,
+    keywords: [
+      {
+        pattern:
+          /그림|일러스트|풍경|계절|여름|기억|추억|마음|너에게|イラスト|景色|季節|夏|記憶|思い出|心|君へ|illustration|scenery|season|summer|memory|heart/gi,
+        weight: 3,
+        tag: "일러스트·서정",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "corner_mincho",
+        condition: "default",
+        note: "그림 위 양쪽 모서리에 걸친 큰 명조",
+      },
+    ],
+  },
+  {
+    id: "giant_behind",
+    bpmRange: [90, 170, 128],
+    energy: 0.7,
+    keywords: [
+      {
+        pattern:
+          /이름|단 하나|외쳐|名前|ただ一つ|叫|name|only one|scream|shout/gi,
+        weight: 3,
+        tag: "한 단어 강조",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "giant_behind",
+        condition: "default",
+        note: "화면보다 크게 깔린 한 단어와 작은 가사",
+      },
+    ],
+  },
+  {
+    id: "char_tiles",
+    bpmRange: [70, 140, 100],
+    energy: 0.5,
+    keywords: [
+      {
+        pattern:
+          /한 글자|글자|편지|약속|조용|밤|고요|文字|手紙|約束|静か|夜|letter|word|promise|quiet|night/gi,
+        weight: 3,
+        tag: "글자·조용함",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "char_tiles",
+        condition: "default",
+        note: "글자마다 놓이는 반투명 방석",
+      },
+    ],
+  },
+  {
+    id: "scrapbook_diary",
+    bpmRange: [80, 140, 108],
+    energy: 0.45,
+    keywords: [
+      {
+        pattern:
+          /일기|하루|오늘|사진|날짜|기록|여행|추억|日記|今日|写真|日付|記録|旅|diary|today|photo|date|record|trip|travel/gi,
+        weight: 3,
+        tag: "일기·기록",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "scrapbook_diary",
+        condition: "default",
+        note: "다이어리 종이와 붙인 사진, 손글씨",
+      },
+    ],
+  },
+  {
+    id: "three_line",
+    bpmRange: [60, 120, 84],
+    energy: 0.35,
+    keywords: [
+      {
+        pattern:
+          /너를|그리워|보고 싶|안녕|이별|눈물|밤하늘|会いたい|さよなら|涙|恋しい|miss|goodbye|tears|lonely/gi,
+        weight: 3,
+        tag: "감성 발라드",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "three_line",
+        condition: "default",
+        note: "어두운 사진 위 3줄, 지금 줄만 칠해짐",
+      },
+    ],
+  },
+  {
     id: "pop_cutout",
     bpmRange: [110, 185, 138],
     energy: 0.78,

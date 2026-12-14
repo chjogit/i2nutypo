@@ -1737,6 +1737,12 @@ export const THEME_MOTIONS: Record<ThemedPresetId, readonly string[]> = {
     "shatter_gather",
     "dust_gather",
   ],
+  // These themes set their lyrics as the look itself (corners, tiles, a sheet), not with line motions
+  corner_mincho: [],
+  giant_behind: [],
+  char_tiles: [],
+  scrapbook_diary: [],
+  three_line: [],
   // The screen themes move their lyrics as app pieces (bubbles, posts, windows), not with line motions
   chat_room: [],
   social_feed: [],

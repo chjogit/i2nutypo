@@ -272,6 +272,11 @@ const HITS: Record<ThemedPresetId, Hit> = {
     shockRing(f, k, f.style.secondaryColor, { x: 0.5, y: 0.5 }, 0.008);
   },
   mono_grid: (f, k) => openFrames(f, k, f.style.textColor),
+  corner_mincho: (f, k) => flareStreak(f, k * 0.7, f.style.accentColor, 0.5),
+  giant_behind: (f, k) => bloom(f, k * 0.7, f.style.secondaryColor, { x: 0.5, y: 0.47 }, 1),
+  char_tiles: (f, k) => openFrames(f, k, f.style.textColor),
+  scrapbook_diary: (f, k) => sunburst(f, k * 0.5, f.style.secondaryColor, { x: 0.5, y: 0.5 }, 16),
+  three_line: (f, k) => bloom(f, k * 0.5, f.style.textColor, { x: 0.5, y: 0.64 }, 0.8),
   chat_room: (f, k) => bloom(f, k * 0.5, f.style.accentColor, { x: 0.5, y: 0.8 }, 0.7),
   social_feed: (f, k) => {
     bloom(f, k * 0.5, f.style.accentColor, { x: 0.5, y: 0.45 }, 0.7);
