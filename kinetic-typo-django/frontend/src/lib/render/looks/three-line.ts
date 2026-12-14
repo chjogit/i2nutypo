@@ -11,6 +11,7 @@ import {
 import { drawImageRect } from "./illustration";
 import { clamp01, mixHex, withAlpha } from "./noise";
 import { easeOut, layLine, type LaidText } from "./screen-kit";
+import { getLookElement } from "./presets";
 import { drawSung } from "./text-kit";
 
 // Three lines: the picture dimmed (and softened) behind, and three lines of the
@@ -55,20 +56,22 @@ function scene(f: LookFrame): void {
  * The fixed box the three lines sit in: centered on the frame, the same for
  * every line. `size` is the sung line's font size and never shrinks for a long
  * line (a long line wraps to more rows instead); `pitch` is the distance
- * between the middles of neighbouring lines.
+ * between the middles of neighbouring lines, set by the "줄 간격" element.
  */
 export function threeLineBox(
   W: number,
   H: number,
   portrait: boolean,
   fontScale = 1,
+  spacing = 0.5,
 ): { x: number; y: number; w: number; h: number; size: number; ctxSize: number; pitch: number } {
   const u = Math.min(W, H) * 0.01;
   const size = u * (portrait ? 6.6 : 7.4) * fontScale;
   const ctxSize = size * 0.82;
   const w = W * (portrait ? 0.86 : 0.7);
-  // Room for a two-row sung line between the two context lines
-  const pitch = size * 1.2 * 1.5 + size * 0.55;
+  // At the default spacing (0.5) there is room for a two-row sung line between the context lines;
+  // 0 brings the lines to 0.6x of that, 1 spreads them to 1.4x
+  const pitch = (size * 1.2 * 1.5 + size * 0.55) * (0.6 + 0.8 * Math.min(1, Math.max(0, spacing)));
   const h = pitch * 2 + ctxSize * 1.2;
   return { x: (W - w) / 2, y: (H - h) / 2, w, h, size, ctxSize, pitch };
 }
@@ -79,7 +82,9 @@ function lyrics(f: LookFrame): void {
   const context = amt(f, "context");
   const fill = amt(f, "fill");
   const glow = amt(f, "glow");
-  const box = threeLineBox(W, H, isPortrait(f), style.fontScale);
+  // "줄 간격": switched off means the default spacing
+  const sp = getLookElement(style.lookElements, f.preset, "spacing");
+  const box = threeLineBox(W, H, isPortrait(f), style.fontScale, sp.on ? sp.amount : 0.5);
   const cy = box.y + box.h / 2;
   const lay = (line: LyricLine, now: boolean): LaidText => {
     // maxRows is high enough that layLine never shrinks the size: every line gets the same size
@@ -108,8 +113,9 @@ function lyrics(f: LookFrame): void {
   // The sheet glides up by one slot when a new line starts
   const glide = f.line && rows[0].slot === -1 ? (1 - easeOut(f.lineElapsed / 0.45)) * box.pitch : 0;
   const mid = rows.find((r) => r.slot === 0);
-  // A sung line longer than two rows pushes the context lines out instead of shrinking
-  const extra = mid ? Math.max(0, mid.laid.rows.length * mid.laid.rowH - box.size * 1.2 * 2) / 2 : 0;
+  // A sung line too tall for its slot pushes the context lines out instead of shrinking
+  const need = mid ? (mid.laid.rows.length * mid.laid.rowH) / 2 + box.ctxSize * 0.6 + box.size * 0.25 : 0;
+  const extra = Math.max(0, need - box.pitch);
 
   ctx.save();
   ctx.shadowColor = withAlpha(style.bgColor, 0.55);

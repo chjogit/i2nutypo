@@ -225,6 +225,18 @@ vec2 geom(vec2 uv) {
   return clamp(uv, 0.0, 1.0);
 }
 
+// A point on a unit-sized path at phase t: circle, flat ellipse and figure 8 (lemniscate of
+// Gerono) mixed with weights that drift slowly, so the motion never settles into one shape.
+vec2 leakPath(float t, float seed) {
+  float w1 = 0.55 + 0.45 * sin(t * 0.23 + seed);
+  float w2 = 0.55 + 0.45 * sin(t * 0.17 + seed + 2.1);
+  float w3 = 0.55 + 0.45 * sin(t * 0.29 + seed + 4.2);
+  vec2 circle = vec2(cos(t), sin(t));
+  vec2 ellipse = vec2(cos(t), 0.45 * sin(t));
+  vec2 eight = vec2(sin(t), sin(2.0 * t));
+  return (circle * w1 + ellipse * w2 + eight * w3) / (w1 + w2 + w3);
+}
+
 void main() {
   vec2 uv = geom(vUv);
   vec2 px = 1.0 / uRes;
@@ -277,10 +289,12 @@ void main() {
 
   if (uLeak > 0.0) {
     vec2 p = vec2(uv.x * aspect, uv.y);
-    vec2 a = vec2((0.08 + 0.12 * sin(uTime * 0.31)) * aspect, 0.8 + 0.12 * sin(uTime * 0.23));
-    vec2 b = vec2((0.95 + 0.06 * cos(uTime * 0.19)) * aspect, 0.15 + 0.2 * sin(uTime * 0.27 + 1.3));
-    vec3 leak = vec3(1.0, 0.45, 0.15) * exp(-dot(p - a, p - a) * 3.5)
-      + vec3(1.0, 0.3, 0.45) * exp(-dot(p - b, p - b) * 5.0) * (0.6 + 0.4 * sin(uTime * 0.5));
+    // Each glow drifts along a path that slowly blends a circle, a flat ellipse and a figure 8
+    vec2 a = vec2(0.08 * aspect, 0.8) + leakPath(uTime * 0.3, 0.0) * vec2(0.12 * aspect, 0.12);
+    vec2 b = vec2(0.95 * aspect, 0.15) + leakPath(uTime * 0.24, 2.0) * vec2(0.07 * aspect, 0.18);
+    // Strength breathes within +-10%
+    vec3 leak = vec3(1.0, 0.45, 0.15) * exp(-dot(p - a, p - a) * 3.5) * (1.0 + 0.1 * sin(uTime * 0.53))
+      + vec3(1.0, 0.3, 0.45) * exp(-dot(p - b, p - b) * 5.0) * 0.8 * (1.0 + 0.1 * sin(uTime * 0.41 + 1.7));
     c = 1.0 - (1.0 - c) * (1.0 - clamp(leak * uLeak * 0.85, 0.0, 1.0));
   }
 

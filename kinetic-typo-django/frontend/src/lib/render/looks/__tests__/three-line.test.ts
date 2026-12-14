@@ -23,4 +23,12 @@ describe("three-line lyric box", () => {
     expect(threeLineBox(3840, 2160, false).size).toBeCloseTo(threeLineBox(1920, 1080, false).size * 2);
     expect(threeLineBox(1920, 1080, false, 1.5).size).toBeCloseTo(threeLineBox(1920, 1080, false).size * 1.5);
   });
+
+  it("spreads or tightens the lines with the spacing setting", () => {
+    const base = threeLineBox(1920, 1080, false).pitch;
+    expect(threeLineBox(1920, 1080, false, 1, 0).pitch).toBeCloseTo(base * 0.6);
+    expect(threeLineBox(1920, 1080, false, 1, 1).pitch).toBeCloseTo(base * 1.4);
+    const wide = threeLineBox(1920, 1080, false, 1, 1);
+    expect(wide.y + wide.h / 2).toBeCloseTo(540);
+  });
 });
