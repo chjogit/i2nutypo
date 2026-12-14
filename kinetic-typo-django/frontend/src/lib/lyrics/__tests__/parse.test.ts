@@ -61,6 +61,25 @@ describe("tokenizeMultilingualLine", () => {
   it("chunks Japanese without spaces", () => {
     expect(tokenizeMultilingualLine("君がいない夜").length).toBeGreaterThan(1);
   });
+
+  it("never drops a character: punctuation and 々 stay with their chunk", () => {
+    for (const text of ["夜に駆ける、君の声。", "人々の想い！", "「さよなら」…", "君がいない夜？", "♪夢を見た"]) {
+      expect(tokenizeMultilingualLine(text).join("")).toBe(text);
+    }
+    expect(tokenizeMultilingualLine("人々の想い！")).toEqual(["人々の", "想い！"]);
+  });
+
+  it("keeps the last character of every parsed line", () => {
+    const lines = parseLyrics("[00:01.00] 夜に駆ける、君の声。\n[00:03.00] 잘 봐요, 밖이 유난히\n[00:05.00] 想い！", {
+      duration: 8,
+      introGateSec: 0,
+    });
+    expect(lines.map((l) => l.words.map((w) => w.text).join(l.cleanText.includes(" ") ? " " : ""))).toEqual([
+      "夜に駆ける、君の声。",
+      "잘 봐요, 밖이 유난히",
+      "想い！",
+    ]);
+  });
 });
 
 describe("autoDistributeLyrics", () => {

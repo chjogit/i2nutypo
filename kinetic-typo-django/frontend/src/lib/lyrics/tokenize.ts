@@ -33,12 +33,39 @@ export function tokenizeMultilingualLine(rawLine: string): string[] {
   if (!trimmed) return [];
   if (/\s+/.test(trimmed)) return trimmed.split(/\s+/).filter(Boolean);
   if (/[\u3040-\u30FF\u4E00-\u9FAF]/.test(trimmed)) {
-    const chunks = trimmed.match(
-      /(\*[^*]+\*|[\u4E00-\u9FAF]+[\u3040-\u309F]*|[\u30A0-\u30FF]+|[A-Za-z0-9]+|[\u3040-\u309F]{1,4})/g,
-    );
-    if (chunks && chunks.length > 1) return chunks;
+    const chunks = chunkUnspaced(trimmed);
+    if (chunks.length > 1) return chunks;
   }
   return [trimmed];
+}
+
+/** Kanji (with 々 and 〆), then any okurigana; katakana; Latin and digits; up to 4 hiragana. */
+const JA_CHUNK =
+  /\*[^*]+\*|[\u4E00-\u9FAF\u3005\u3006\u30F6]+[\u3040-\u309F]*|[\u30A0-\u30FF]+|[A-Za-z0-9]+|[\u3040-\u309F]{1,4}/g;
+
+/**
+ * Cuts unspaced Japanese into chunks by script. Characters no chunk takes,
+ * like 、。！？… or a stray symbol, stay with the chunk before them (the
+ * first chunk when they open the line), so no character is ever dropped.
+ */
+export function chunkUnspaced(text: string): string[] {
+  const chunks: string[] = [];
+  let lead = "";
+  let at = 0;
+  const keep = (rest: string) => {
+    if (!rest) return;
+    if (chunks.length > 0) chunks[chunks.length - 1] += rest;
+    else lead += rest;
+  };
+  for (const m of text.matchAll(JA_CHUNK)) {
+    keep(text.slice(at, m.index));
+    chunks.push(lead + m[0]);
+    lead = "";
+    at = m.index + m[0].length;
+  }
+  keep(text.slice(at));
+  if (chunks.length === 0) return lead ? [lead] : [];
+  return chunks;
 }
 
 const SEMANTIC_RULES: ReadonlyArray<{ effect: WordEffect; pattern: RegExp }> = [

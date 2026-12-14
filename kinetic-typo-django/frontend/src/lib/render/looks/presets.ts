@@ -944,7 +944,7 @@ export const LOOK_ELEMENTS: Record<ThemedPresetId, readonly LookElementDef[]> = 
     dc("grid", "가는 격자선", 0.5),
     mv(dc("index", "줄 번호 · 시간 표기", 0.7)),
     dc("rule", "줄 진행 굵은 선", 0.7),
-    ov("invert", "흑백 반전 면", 0.6),
+    ov("invert", "흑백 반전 면", 0.6, false),
     ly("slide", "옆에서 밀려오기", 0.6),
     ov("grain", "종이 그레인", 0.3),
     xt(dc("crop", "재단선 표시", 0.6)),
