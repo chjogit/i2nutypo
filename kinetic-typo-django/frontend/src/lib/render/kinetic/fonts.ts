@@ -78,5 +78,6 @@ export function ensureStyleFonts(
   if (fresh.length === 0) return Promise.resolve();
   for (const family of fresh) styleFamiliesAsked.add(family);
   const text = sample.slice(0, 4000) || "가あA";
-  return Promise.all(fresh.map((family) => ensureLyricFont(family, text))).then(() => undefined);
+  // Every weight: theme drawing uses weights (700, 800) other than the lyric picker's 400 and heaviest
+  return Promise.all(fresh.map((family) => ensureLyricFont(family, text, true))).then(() => undefined);
 }

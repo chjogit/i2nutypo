@@ -23,27 +23,43 @@ function drawGiant(f: LookFrame, amount: number): void {
   if (!word) return;
   const { ctx, W, H, style } = f;
   const glow = amt(f, "glow");
-  const enter = Math.min(1, f.lineElapsed / 0.5);
   const exit = Math.min(1, Math.max(0, (line.endTime - f.timeSec) / 0.4));
+  const chars = Array.from(word);
   ctx.save();
-  let size = H * 0.78;
-  ctx.font = `700 ${size}px ${style.accentFont}`;
+  let size = H * 0.6;
+  ctx.font = `800 ${size}px ${style.accentFont}`;
   // Wider than the frame is fine (it is cut at the edges), but not by much
   const w = ctx.measureText(word).width;
-  if (w > W * 1.15) size *= (W * 1.15) / w;
-  ctx.font = `700 ${size.toFixed(1)}px ${style.accentFont}`;
-  ctx.textAlign = "center";
+  if (w > W * 1.08) size *= (W * 1.08) / w;
+  ctx.font = `800 ${size.toFixed(1)}px ${style.accentFont}`;
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  const scale = 1.06 - 0.06 * (1 - Math.pow(1 - enter, 3));
-  ctx.translate(W / 2, H * 0.47);
-  ctx.scale(scale, scale);
-  ctx.globalAlpha = Math.min(1, 0.25 + 0.75 * amount) * enter * exit;
+  const total = ctx.measureText(word).width;
+  // A little above the middle, so the character in front covers its lower half
+  const cy = H * 0.42;
+  let x = (W - total) / 2;
+  ctx.globalAlpha = Math.min(1, 0.4 + 0.6 * amount) * exit;
   if (glow > 0) {
-    ctx.shadowColor = withAlpha(style.secondaryColor, 0.9);
-    ctx.shadowBlur = size * 0.12 * glow;
+    ctx.shadowColor = withAlpha(style.secondaryColor, 0.8);
+    ctx.shadowBlur = size * 0.06 * glow;
   }
   ctx.fillStyle = style.textColor;
-  ctx.fillText(word, 0, 0);
+  chars.forEach((ch, i) => {
+    const cw = ctx.measureText(ch).width;
+    // Each character drops in, one after another, and lands crisp
+    const k = Math.min(1, Math.max(0, (f.lineElapsed - i * 0.06) / 0.35));
+    const e = 1 - Math.pow(1 - k, 3);
+    if (k > 0) {
+      ctx.save();
+      ctx.translate(x + cw / 2, cy + (1 - e) * size * 0.12);
+      const sc = 1.12 - 0.12 * e;
+      ctx.scale(sc, sc);
+      ctx.globalAlpha *= e;
+      ctx.fillText(ch, -cw / 2, 0);
+      ctx.restore();
+    }
+    x += cw;
+  });
   ctx.restore();
 }
 
@@ -62,8 +78,8 @@ function lyrics(f: LookFrame): void {
   const { ctx, W, H, style } = f;
   const s = minSide(f);
   const laid = layLine(f, ctx, line, f.lineElapsed, {
-    size: s * 0.052 * style.fontScale,
-    weight: 400,
+    size: s * 0.058 * style.fontScale,
+    weight: 600,
     family: style.mainFont,
     maxW: W * 0.7,
     maxRows: 2,
@@ -73,8 +89,8 @@ function lyrics(f: LookFrame): void {
   const y = (f.subtitleVisible && !f.subtitleTop ? H * 0.78 : H * 0.9) - laid.rows.length * laid.rowH;
   ctx.save();
   ctx.globalAlpha = (0.55 + 0.45 * small) * exit;
-  ctx.font = `400 ${laid.size.toFixed(2)}px ${style.mainFont}`;
-  ctx.letterSpacing = `${(laid.size * 0.08).toFixed(1)}px`;
+  ctx.font = `600 ${laid.size.toFixed(2)}px ${style.mainFont}`;
+  ctx.letterSpacing = `${(laid.size * 0.04).toFixed(1)}px`;
   ctx.shadowColor = withAlpha(style.bgColor, 0.85);
   ctx.shadowBlur = laid.size * 0.4;
   drawSung(ctx, laid, line, (W - laid.widest) / 2, y, {
