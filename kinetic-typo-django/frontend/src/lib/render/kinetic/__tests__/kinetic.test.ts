@@ -11,7 +11,7 @@ import type { LookFrame } from "../../looks/frame";
 import { contrastOf, derivePalette, hslToRgb, parseColor, readableOn, rgbToHsl } from "../color";
 import { EXPO_OUT, SHARP_IN, cubicBezier, springAt, springSettle, DEFAULT_SPRING } from "../easing";
 import { IDENTITY_CAMERA, cameraAt, punchTimes } from "../camera";
-import { exitProgress, layoutKinetic, piecePose } from "../renderer";
+import { exitBegins, exitProgress, fitEntrance, layoutKinetic, piecePose } from "../renderer";
 import { MOTION_STYLES, motionStyleOf, sanitizeKineticBg, sanitizeMotionStyle } from "../styles";
 import { wantsCinematicBase } from "../post";
 import { KINETIC_FONT_STACK, kineticFontStack } from "../fonts";
@@ -358,5 +358,43 @@ describe("settings", () => {
         vendored.some((f) => f.family === fam),
         fam,
       ).toBe(true);
+  });
+});
+
+describe("short lines show their last word", () => {
+  // A piece reads when it is solid, in focus and nearly risen
+  const reads = (p: ReturnType<typeof piecePose>) => p.alpha > 0.85 && p.blur < 2 && Math.abs(p.dy) < 6;
+
+  it("leaves every piece readable for a while before the line leaves, in every style", () => {
+    for (const dur of [0.9, 1.2, 1.6, 2, 3]) {
+      const short = parseLyrics(`[00:01.00] 잘 봐요, 밖이 유난히\n[00:0${1 + dur}] 다음`, {
+        duration: 20,
+        introGateSec: 0,
+      })[0];
+      const d = short.endTime - short.startTime;
+      for (const def of MOTION_STYLES) {
+        const style = { ...DEFAULT_STYLE, motionStyle: def.id };
+        const shown: number[] = [];
+        for (let e = 0; e < d; e += 1 / 60) {
+          const f = { ...frameFor(style, 0, e), line: short, timeSec: short.startTime + e, lineProgress: e / d };
+          const L = layoutKinetic(f, def, short);
+          L.pieces.forEach((p, i) => {
+            const pose = piecePose(def, (e - p.appear) * L.speed, exitProgress(e, d, p.order, L.pieces.length), 1);
+            shown[i] = (shown[i] ?? 0) + (reads(pose) ? 1 / 60 : 0);
+          });
+        }
+        // The last character, 히, reads for at least a fifth of a second
+        expect(Math.min(...shown), `${def.id} ${d.toFixed(1)}s`).toBeGreaterThanOrEqual(0.2);
+      }
+    }
+  });
+
+  it("keeps sung timing on lines long enough for it", () => {
+    expect(fitEntrance([0, 0.5, 1, 1.5], 4, 0.75)).toEqual({ scale: 1, speed: 1 });
+    const tight = fitEntrance([0, 0.4, 0.8], 1.1, 0.75);
+    expect(tight.scale).toBeLessThan(1);
+    expect(tight.speed).toBe(1);
+    expect(fitEntrance([0, 0.1], 0.3, 1.05).speed).toBeGreaterThan(1);
+    expect(exitBegins(0.8, 3, 5)).toBe(0.8);
   });
 });

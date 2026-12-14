@@ -32,6 +32,45 @@ const BOX_LEAD = 0.14;
 const BOX_DUR = 0.38;
 /** The longest a whole line may take to come in when it all starts together. */
 const MAX_WAVE = 1.2;
+/** Share of a style's entrance after which a piece reads clearly (risen, in focus, solid). */
+const READY_SHARE = 0.32;
+/** Least time every piece stays readable before the line leaves: a share of the line, within bounds. */
+const holdFor = (dur: number) => Math.min(0.5, Math.max(0.2, dur * 0.25));
+
+/** Seconds from the line start at which the piece in `order` starts to leave (the line's end when it does not). */
+export function exitBegins(dur: number, order: number, count: number): number {
+  if (dur < 1) return dur;
+  return dur - EXIT_DUR - Math.max(0, count - 1) * EXIT_STAGGER + order * EXIT_STAGGER;
+}
+
+/**
+ * Pulls a line's entrance in so its last pieces are readable before it leaves.
+ * Pieces come in as they are sung, so on a short line the last word used to
+ * start rising just as the line went out and never showed. Returns `scale`
+ * for the appear times (1 = as sung) and `speed` for the entrance itself
+ * (above 1 only when even starting at once would not leave the hold).
+ */
+export function fitEntrance(
+  appears: readonly number[],
+  dur: number,
+  inDur: number,
+): { scale: number; speed: number } {
+  const n = appears.length;
+  if (n === 0 || dur <= 0) return { scale: 1, speed: 1 };
+  const hold = holdFor(dur);
+  const ready = inDur * READY_SHARE;
+  let room = Infinity;
+  for (let i = 0; i < n; i++) room = Math.min(room, exitBegins(dur, i, n) - hold);
+  const speed = Math.max(1, ready / Math.max(0.08, room));
+  const readyAt = ready / speed;
+  let scale = 1;
+  appears.forEach((a, i) => {
+    if (a <= 0) return;
+    const latest = exitBegins(dur, i, n) - hold - readyAt;
+    if (a > latest) scale = Math.min(scale, Math.max(0, latest) / a);
+  });
+  return { scale, speed };
+}
 
 /** One piece that moves on its own: a character or a word. */
 export interface Piece {
@@ -78,6 +117,8 @@ export interface KineticLayout {
   }[];
   boxes: AccentBox[];
   rows: { top: number; bottom: number }[];
+  /** How much faster than the style's own entrance the pieces come in (fitEntrance). */
+  speed: number;
 }
 
 /** Seconds since the line started at which each word starts, from the placed items. */
@@ -187,6 +228,16 @@ export function layoutKinetic(f: LookFrame, def: MotionStyleDef, line: LyricLine
       x += it.w + gapAfter(row, it, wrap.gap) + (closes(row, k) ? pad : 0);
     });
   });
+  // A short line brings its pieces in early enough that the last one is read before the line leaves
+  const fit = fitEntrance(
+    pieces.map((p) => p.appear),
+    line.endTime - line.startTime,
+    def.inDur,
+  );
+  if (fit.scale < 1) {
+    for (const p of pieces) if (p.appear > 0) p.appear *= fit.scale;
+    for (const b of boxes) if (b.at > 0) b.at *= fit.scale;
+  }
   for (const b of boxes) {
     const base = pieces[b.first].baseline;
     b.x -= pad;
@@ -202,6 +253,7 @@ export function layoutKinetic(f: LookFrame, def: MotionStyleDef, line: LyricLine
     items,
     boxes,
     rows,
+    speed: fit.speed,
   };
 }
 
@@ -347,7 +399,7 @@ export function drawKineticLyrics(f: LookFrame, def: MotionStyleDef, part: Kinet
     part === "all" || !boxedStyle ? part !== "boxed" : (part === "boxed") === accent;
   const boxes = part === "plain" ? [] : L.boxes;
   for (const b of boxes) {
-    const k = elapsed - b.at;
+    const k = (elapsed - b.at) * L.speed;
     if (k <= 0) continue;
     const o = SHARP_IN(exitProgress(elapsed, dur, L.pieces[b.first].order, n));
     const open = def.accent === "invert" ? EXPO_OUT(k / 0.18) : EXPO_OUT(k / BOX_DUR);
@@ -369,7 +421,7 @@ export function drawKineticLyrics(f: LookFrame, def: MotionStyleDef, part: Kinet
     if (!wants(it.accent)) continue;
     const group = L.pieces.slice(it.first, it.first + it.count);
     const poses = group.map((pc) =>
-      piecePose(def, elapsed - pc.appear, exitProgress(elapsed, dur, pc.order, n), unit),
+      piecePose(def, (elapsed - pc.appear) * L.speed, exitProgress(elapsed, dur, pc.order, n), unit),
     );
     const color = it.accent ? accentText : textColor;
     // Settled word: drawn in one go (same spacing), the cheap steady state
@@ -386,7 +438,7 @@ export function drawKineticLyrics(f: LookFrame, def: MotionStyleDef, part: Kinet
       if (pose.alpha <= 0.002) return;
       const row = L.rows[pc.row];
       ctx.save();
-      if (def.mask && elapsed - pc.appear < def.inDur) {
+      if (def.mask && (elapsed - pc.appear) * L.speed < def.inDur) {
         // The invisible floor: the piece rises out of its row's band
         ctx.beginPath();
         ctx.rect(pc.x - L.size * 2, row.top, pc.w + L.size * 4, row.bottom - row.top);
