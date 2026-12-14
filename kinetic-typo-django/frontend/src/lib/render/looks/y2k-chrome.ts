@@ -1,10 +1,10 @@
-import { amt, drawCharacterLayer, minSide, withMoved, type LookFrame, type LookRenderer } from "./frame";
+import { amt, drawCharacterLayer, minSide, type LookFrame, type LookRenderer } from "./frame";
 import { drawBackdrop, drawWordLyrics, washFrame } from "./kit";
 import { drawShine } from "./extras";
 import { hash01, mixHex, withAlpha } from "./noise";
 
-// Z. Y2K chrome: an icy iridescent backdrop, a flowing chrome ribbon, glossy
-// glass orbs, four-point sparkles that twinkle, and polished metal lettering
+// Z. Y2K chrome: an icy iridescent backdrop, a flowing chrome ribbon,
+// four-point sparkles that twinkle, and polished metal lettering
 // with a shine that sweeps across. Colors come from the theme's four.
 
 const LYRIC_CELLS = [5, 6, 9, 10, 1, 2, 13, 14];
@@ -65,29 +65,6 @@ function drawRibbon(f: LookFrame, amount: number): void {
   ctx.restore();
 }
 
-/** Glossy glass marbles floating slowly, each with a white highlight and a colored rim. */
-function drawOrbs(f: LookFrame, amount: number): void {
-  const { ctx, W, H, style } = f;
-  const s = minSide(f);
-  ctx.save();
-  for (let i = 0; i < 6; i++) {
-    const r = s * (0.025 + 0.05 * hash01(i, 501)) * (0.6 + 0.4 * amount);
-    const x = W * hash01(i, 502) + Math.sin(f.timeSec * 0.3 + i) * s * 0.03;
-    const y = H * (0.1 + 0.8 * hash01(i, 503)) + Math.cos(f.timeSec * 0.25 + i * 2) * s * 0.04;
-    const tint = i % 2 ? style.accentColor : style.secondaryColor;
-    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r);
-    g.addColorStop(0, withAlpha("#ffffff", 0.9 * amount));
-    g.addColorStop(0.35, withAlpha(tint, 0.35 * amount));
-    g.addColorStop(0.9, withAlpha(tint, 0.6 * amount));
-    g.addColorStop(1, withAlpha("#ffffff", 0.8 * amount));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
 /** One four-point sparkle: long thin arms and a bright core. */
 function sparkle(ctx: LookFrame["ctx"], x: number, y: number, r: number): void {
   ctx.beginPath();
@@ -121,8 +98,6 @@ function drawSparkles(f: LookFrame, amount: number): void {
 function decor(f: LookFrame): void {
   const ribbon = amt(f, "ribbon");
   if (ribbon > 0 && !f.mixed) drawRibbon(f, ribbon);
-  const orbs = amt(f, "orbs");
-  if (orbs > 0) withMoved(f, "orbs", { x: f.W / 2, y: f.H / 2 }, () => drawOrbs(f, orbs));
   const sparkles = amt(f, "sparkles");
   if (sparkles > 0) drawSparkles(f, sparkles);
 }

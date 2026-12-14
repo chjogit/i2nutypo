@@ -483,10 +483,7 @@ export const THEME_EXTRAS: Partial<Record<ThemedPresetId, ThemeExtras>> = {
     front: (f) => drawGlints(f, amt(f, "glints"), f.style.accentColor),
   },
   y2k_chrome: {
-    back: (f) => {
-      drawParticles(f, "bubble", amt(f, "bubbles"), f.style.secondaryColor);
-      drawPulseRings(f, amt(f, "rings"), f.style.secondaryColor);
-    },
+    back: (f) => drawPulseRings(f, amt(f, "rings"), f.style.secondaryColor),
     front: (f) => drawGlints(f, amt(f, "glints"), "#ffffff"),
   },
   neon_sign: {

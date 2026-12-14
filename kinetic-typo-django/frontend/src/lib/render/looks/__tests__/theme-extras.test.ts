@@ -104,7 +104,7 @@ const EXTRA_IDS: Record<string, string[]> = {
   riso_print: ["giant", "bursts", "shadow"],
   city_night_drive: ["stars", "reflect", "streaks", "marquee"],
   notebook_diary: ["shapes", "motes", "glints"],
-  y2k_chrome: ["bubbles", "glints", "rings"],
+  y2k_chrome: ["glints", "rings"],
   // The screen themes carry only the shared hit and pattern extras
   chat_room: [],
   social_feed: [],

@@ -379,7 +379,7 @@ export const LOOK_PRESETS: readonly LookPreset[] = [
     id: "y2k_chrome",
     emoji: "💎",
     label: "Y2K 크롬 반짝이",
-    description: "무지갯빛 배경에 크롬 띠와 유리 구슬, 반짝이는 별, 광택이 지나가는 금속 글자",
+    description: "무지갯빛 배경에 크롬 띠, 반짝이는 별, 광택이 지나가는 금속 글자",
     palette: {
       bgColor: "#0d1638",
       textColor: "#f4f7ff",
@@ -1043,12 +1043,10 @@ export const LOOK_ELEMENTS: Record<ThemedPresetId, readonly LookElementDef[]> = 
   y2k_chrome: [
     sc("backdrop", "무지갯빛 배경", 0.8),
     dc("ribbon", "물결 크롬 띠", 0.5),
-    mv(dc("orbs", "유리 구슬", 0.6)),
     dc("sparkles", "반짝이 별", 0.7),
     ly("chrome", "크롬 금속 글씨", 0.8),
     ly("pop", "통통 등장", 0.6),
     ov("shine", "광택 스윕", 0.5),
-    xt(dc("bubbles", "떠오르는 방울", 0.4)),
     xt(ov("glints", "반짝 점", 0.4)),
     xt(dc("rings", "빛 고리", 0.4, false)),
     xt(ov("opening", "오프닝 · 엔딩 제목 카드", 0.8)),
