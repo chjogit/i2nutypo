@@ -435,135 +435,109 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     ],
   },
   {
-    id: "aura_gradient",
-    bpmRange: [70, 125, 96],
-    energy: 0.35,
-    keywords: [
-      {
-        pattern:
-          /기분|마음|감정|흐릿|번지|물들|따뜻|온기|숨|포근|몽롱|느낌|색|気持ち|心|滲む|染まる|温もり|息|色|mood|feeling|soft|warm|breathe|color|haze|glow|aura/gi,
-        weight: 2.6,
-        tag: "몽롱한 감정",
-      },
-    ],
-    mixRecipes: [
-      {
-        mixLooks: [],
-        lyricLook: "aura_gradient",
-        condition: "default",
-        note: "번지는 색 덩어리와 또렷해지는 가는 글씨",
-      },
-      {
-        mixLooks: ["pastel_dream"],
-        lyricLook: "aura_gradient",
-        condition: "low-energy",
-        note: "색 덩어리 위로 파스텔 빛망울",
-      },
-    ],
-  },
-  {
-    id: "riso_print",
-    bpmRange: [100, 170, 128],
-    energy: 0.66,
-    keywords: [
-      {
-        pattern:
-          /포스터|인쇄|종이|잉크|찍|청춘|학교|동네|친구|축제|자유|ポスター|印刷|紙|インク|青春|学校|友達|祭り|自由|poster|print|paper|ink|youth|school|friends|festival|free/gi,
-        weight: 2.6,
-        tag: "인디·청춘",
-      },
-    ],
-    mixRecipes: [
-      {
-        mixLooks: [],
-        lyricLook: "riso_print",
-        condition: "default",
-        note: "두 잉크가 겹쳐 찍힌 도형과 어긋난 가사",
-      },
-      {
-        mixLooks: ["pop_cutout"],
-        lyricLook: "riso_print",
-        condition: "high-energy",
-        note: "인쇄 도형 위로 팝 장식",
-      },
-    ],
-  },
-  {
-    id: "city_night_drive",
-    bpmRange: [95, 130, 112],
-    energy: 0.55,
-    keywords: [
-      {
-        pattern:
-          /도시|밤거리|드라이브|도로|자동차|노을|석양|불빛|야경|고속도로|창밖|달리|都会|夜の街|ドライブ|道|車|夕焼け|街灯|夜景|ハイウェイ|走る|city|night|drive|road|car|sunset|lights|highway|neon|midnight/gi,
-        weight: 3,
-        tag: "도시의 밤",
-      },
-    ],
-    mixRecipes: [
-      {
-        mixLooks: [],
-        lyricLook: "city_night_drive",
-        condition: "default",
-        note: "노을 하늘과 도시 불빛, 줄무늬 그림자 글씨",
-      },
-      {
-        mixLooks: ["neon_sign"],
-        lyricLook: "city_night_drive",
-        condition: "high-energy",
-        note: "도로 위로 네온 테두리",
-      },
-    ],
-  },
-  {
-    id: "notebook_diary",
-    bpmRange: [70, 130, 100],
+    id: "corner_mincho",
+    bpmRange: [60, 130, 92],
     energy: 0.4,
     keywords: [
       {
         pattern:
-          /일기|편지|노트|공책|낙서|적어|써|글씨|기억|추억|사진|오늘|어제|日記|手紙|ノート|落書き|書く|記憶|思い出|写真|今日|昨日|diary|letter|note|notebook|doodle|write|memory|photo|today|yesterday/gi,
+          /그림|일러스트|풍경|계절|여름|기억|추억|마음|너에게|イラスト|景色|季節|夏|記憶|思い出|心|君へ|illustration|scenery|season|summer|memory|heart/gi,
         weight: 3,
-        tag: "일기·추억",
+        tag: "일러스트·서정",
       },
     ],
     mixRecipes: [
       {
         mixLooks: [],
-        lyricLook: "notebook_diary",
+        lyricLook: "corner_mincho",
         condition: "default",
-        note: "줄 공책에 손글씨 가사와 낙서",
-      },
-      {
-        mixLooks: ["sakura_breeze"],
-        lyricLook: "notebook_diary",
-        condition: "low-energy",
-        note: "공책 위로 흩날리는 꽃잎",
+        note: "그림 위 양쪽 모서리에 걸친 큰 명조",
       },
     ],
   },
   {
-    id: "y2k_chrome",
-    bpmRange: [115, 180, 140],
-    energy: 0.75,
+    id: "giant_behind",
+    bpmRange: [90, 170, 128],
+    energy: 0.7,
     keywords: [
       {
         pattern:
-          /반짝|빛나|보석|크롬|은빛|유리|미래|사이버|하트|핑크|キラキラ|輝く|宝石|クローム|銀|ガラス|未来|ピンク|shine|sparkle|glitter|chrome|silver|glass|future|cyber|pink|star|diamond/gi,
-        weight: 2.8,
-        tag: "반짝이·Y2K",
+          /이름|단 하나|외쳐|名前|ただ一つ|叫|name|only one|scream|shout/gi,
+        weight: 3,
+        tag: "한 단어 강조",
       },
     ],
     mixRecipes: [
-      { mixLooks: [], lyricLook: "y2k_chrome", condition: "default", note: "크롬 금속 글씨와 반짝이 별" },
       {
-        mixLooks: ["eclipse_nebula"],
-        lyricLook: "y2k_chrome",
-        condition: "high-energy",
-        note: "성운 고리 위로 크롬 글씨",
+        mixLooks: [],
+        lyricLook: "giant_behind",
+        condition: "default",
+        note: "캐릭터 뒤로 크게 깔린 한 단어",
       },
     ],
-    accentAffinity: 0.2,
+  },
+  {
+    id: "char_tiles",
+    bpmRange: [70, 140, 100],
+    energy: 0.5,
+    keywords: [
+      {
+        pattern:
+          /한 글자|글자|편지|약속|조용|밤|고요|文字|手紙|約束|静か|夜|letter|word|promise|quiet|night/gi,
+        weight: 3,
+        tag: "글자·조용함",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "char_tiles",
+        condition: "default",
+        note: "글자마다 놓이는 반투명 방석",
+      },
+    ],
+  },
+  {
+    id: "scrapbook_diary",
+    bpmRange: [80, 140, 108],
+    energy: 0.45,
+    keywords: [
+      {
+        pattern:
+          /일기|하루|오늘|사진|날짜|기록|여행|추억|日記|今日|写真|日付|記録|旅|diary|today|photo|date|record|trip|travel/gi,
+        weight: 3,
+        tag: "일기·기록",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "scrapbook_diary",
+        condition: "default",
+        note: "다이어리 종이와 붙인 사진, 손글씨",
+      },
+    ],
+  },
+  {
+    id: "three_line",
+    bpmRange: [60, 120, 84],
+    energy: 0.35,
+    keywords: [
+      {
+        pattern:
+          /너를|그리워|보고 싶|안녕|이별|눈물|밤하늘|会いたい|さよなら|涙|恋しい|miss|goodbye|tears|lonely/gi,
+        weight: 3,
+        tag: "감성 발라드",
+      },
+    ],
+    mixRecipes: [
+      {
+        mixLooks: [],
+        lyricLook: "three_line",
+        condition: "default",
+        note: "어두운 사진 위 3줄, 지금 줄만 칠해짐",
+      },
+    ],
   },
   {
     id: "pop_cutout",

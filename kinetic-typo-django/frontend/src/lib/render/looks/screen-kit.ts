@@ -14,6 +14,21 @@ import { gapAfter, rowWidth, wrapWords, type PlacedWord } from "./words";
 /** Themes whose lyrics are app UI: no motion style, line motion or lyric surface is laid over them. */
 export const SCREEN_THEMES: ReadonlySet<string> = new Set(["chat_room", "social_feed", "desktop_screen"]);
 
+/**
+ * Themes whose lyric layout is the look itself (corner type, tiles per character,
+ * the three-line sheet ...): they draw their own lyrics like the screen themes, so
+ * no motion style or line motion replaces them, but parallax, lyric surfaces and
+ * the red cells still apply.
+ */
+export const OWN_LYRIC_THEMES: ReadonlySet<string> = new Set([
+  ...SCREEN_THEMES,
+  "corner_mincho",
+  "giant_behind",
+  "char_tiles",
+  "scrapbook_diary",
+  "three_line",
+]);
+
 /** Rounded rectangle path (clamped radius). */
 export function roundRect(ctx: Ctx2D, x: number, y: number, w: number, h: number, r: number): void {
   const rr = Math.max(0, Math.min(r, w / 2, h / 2));
