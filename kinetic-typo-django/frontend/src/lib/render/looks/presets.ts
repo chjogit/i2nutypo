@@ -529,6 +529,7 @@ export const LOOK_ELEMENTS: Record<ThemedPresetId, readonly LookElementDef[]> = 
     xt(dc("pattern", "생성 배경 무늬", 0.7, false)),
     xt(dc("keywords", "가사 단어에 맞춘 그림", 0.6, false)),
     xt(ov("wipe", "줄 바뀔 때 전환", 0.6, false)),
+    ly("spacing", "줄 간격", 0.5),
   ],
   chat_room: [
     sc("wallpaper", "대화방 배경 그림", 0.5),
